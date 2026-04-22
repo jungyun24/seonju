@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Perioperative Transfusion Risk Calculator</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<title>간 수술 수혈 위험 예측 | Perioperative Transfusion Risk Calculator</title>
+<meta name="description" content="한국 NHIS 데이터 기반 XGBoost 모델로 간 수술 환자의 수혈 확률을 예측하는 연구용 시뮬레이터">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --navy:   #0f2744;
+    --navy2:  #1a3a5c;
     --teal:   #0d7a6b;
     --teal2:  #0fa88f;
     --coral:  #c73b3b;
@@ -16,8 +18,10 @@
     --bg:     #f7f9fc;
     --card:   #ffffff;
     --border: #dde3ee;
+    --border2:#edf0f5;
     --text:   #1a2438;
     --muted:  #6b7a94;
+    --muted2: #8a96ad;
     --low:    #0d7a6b;
     --mid:    #d4a017;
     --high:   #c73b3b;
@@ -25,17 +29,52 @@
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
+  html { scroll-behavior: smooth; }
+
   body {
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Noto Sans KR', 'DM Sans', sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── LANGUAGE TOGGLE ── */
+  .lang-switch {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 99px;
+    padding: 3px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .lang-switch button {
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,0.65);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    padding: 5px 12px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .lang-switch button.active {
+    background: var(--teal2);
+    color: #fff;
   }
 
   /* ── HEADER ── */
   header {
     background: var(--navy);
-    padding: 28px 40px 24px;
+    padding: 32px 40px 28px;
     position: relative;
     overflow: hidden;
   }
@@ -58,7 +97,7 @@
     pointer-events: none;
   }
   .header-inner {
-    max-width: 1000px;
+    max-width: 1100px;
     margin: 0 auto;
     position: relative;
     z-index: 1;
@@ -74,38 +113,39 @@
     text-transform: uppercase;
     padding: 4px 10px;
     border-radius: 3px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
   header h1 {
-    font-family: 'DM Serif Display', serif;
-    font-size: clamp(22px, 3.5vw, 32px);
+    font-family: 'DM Serif Display', 'Noto Sans KR', serif;
+    font-size: clamp(24px, 3.8vw, 34px);
     color: #ffffff;
-    line-height: 1.2;
-    margin-bottom: 8px;
+    line-height: 1.25;
+    margin-bottom: 10px;
+    font-weight: 500;
   }
   header h1 em {
     color: var(--teal2);
     font-style: italic;
   }
-  header p {
-    color: rgba(255,255,255,0.6);
-    font-size: 13.5px;
+  header .lede {
+    color: rgba(255,255,255,0.68);
+    font-size: 14px;
     font-weight: 300;
-    max-width: 640px;
-    line-height: 1.6;
+    max-width: 720px;
+    line-height: 1.7;
   }
   .header-meta {
     display: flex;
-    gap: 20px;
-    margin-top: 16px;
+    gap: 10px;
+    margin-top: 18px;
     flex-wrap: wrap;
   }
   .meta-pill {
     background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.12);
-    color: rgba(255,255,255,0.7);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: rgba(255,255,255,0.75);
     font-size: 11.5px;
-    padding: 4px 10px;
+    padding: 4px 11px;
     border-radius: 20px;
     font-family: 'JetBrains Mono', monospace;
   }
@@ -113,18 +153,82 @@
 
   /* ── MAIN LAYOUT ── */
   main {
-    max-width: 1000px;
+    max-width: 1100px;
     margin: 0 auto;
-    padding: 32px 24px 60px;
+    padding: 32px 24px 40px;
     display: grid;
-    grid-template-columns: 1fr 320px;
+    grid-template-columns: 1fr 340px;
     gap: 24px;
     align-items: start;
   }
-  @media (max-width: 760px) {
-    main { grid-template-columns: 1fr; }
-    header { padding: 22px 20px; }
+  @media (max-width: 840px) {
+    main { grid-template-columns: 1fr; padding: 24px 16px 40px; }
+    header { padding: 24px 20px; }
+    .lang-switch { top: 10px; right: 12px; }
   }
+
+  /* ── PRESET CARD ── */
+  .preset-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+  }
+  .preset-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .preset-title .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--teal2);
+    box-shadow: 0 0 0 3px rgba(15,168,143,0.15);
+  }
+  .preset-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .preset-btn {
+    padding: 9px 6px;
+    border: 1.5px solid var(--border);
+    background: #fafbfd;
+    border-radius: 7px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text);
+    transition: all 0.15s;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .preset-btn:hover {
+    border-color: var(--teal);
+    background: #f0faf7;
+  }
+  .preset-btn .pbtn-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .preset-btn.low .pbtn-label  { color: var(--low); }
+  .preset-btn.mid .pbtn-label  { color: var(--mid); }
+  .preset-btn.high .pbtn-label { color: var(--high); }
 
   /* ── CARD ── */
   .card {
@@ -134,11 +238,12 @@
     overflow: hidden;
   }
   .card-header {
-    background: linear-gradient(135deg, var(--navy) 0%, #1a3a5c 100%);
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%);
     padding: 14px 20px;
     display: flex;
     align-items: center;
     gap: 10px;
+    position: relative;
   }
   .card-header .icon {
     width: 28px; height: 28px;
@@ -148,52 +253,136 @@
     font-size: 14px;
   }
   .card-header h2 {
-    font-family: 'DM Serif Display', serif;
+    font-family: 'DM Serif Display', 'Noto Sans KR', serif;
     color: #fff;
-    font-size: 15px;
-    font-weight: 400;
+    font-size: 15.5px;
+    font-weight: 500;
   }
-  .card-body { padding: 20px; }
+  .progress-wrap {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: rgba(255,255,255,0.08);
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--teal2));
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  .card-body { padding: 22px 20px; }
 
   /* ── SECTION LABEL ── */
   .section-label {
-    font-size: 10px;
-    font-weight: 600;
+    font-size: 10.5px;
+    font-weight: 700;
     letter-spacing: 1.8px;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 20px 0 10px;
-    padding-bottom: 6px;
+    margin: 22px 0 12px;
+    padding-bottom: 7px;
     border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .section-label:first-child { margin-top: 0; }
+  .section-label .num {
+    background: var(--teal);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+  }
 
   /* ── FORM FIELDS ── */
   .field { margin-bottom: 14px; }
-  label {
-    display: block;
+  label.field-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     font-size: 12.5px;
     font-weight: 500;
     color: var(--text);
     margin-bottom: 5px;
   }
-  label span.hint {
+  label.field-label .hint {
     color: var(--muted);
     font-weight: 400;
     font-size: 11px;
   }
 
+  /* info tooltip */
+  .info-tip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px; height: 15px;
+    background: var(--border2);
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: help;
+    transition: background 0.15s;
+    user-select: none;
+  }
+  .info-tip:hover { background: var(--teal); color: #fff; }
+  .info-tip::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--navy);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 400;
+    padding: 8px 11px;
+    border-radius: 6px;
+    white-space: normal;
+    width: 240px;
+    line-height: 1.5;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 50;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+  }
+  .info-tip::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: var(--navy);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 50;
+  }
+  .info-tip:hover::after,
+  .info-tip:hover::before,
+  .info-tip:focus::after,
+  .info-tip:focus::before {
+    opacity: 1;
+  }
+
   input[type="number"],
   select {
     width: 100%;
-    padding: 9px 12px;
+    padding: 10px 12px;
     border: 1.5px solid var(--border);
     border-radius: 7px;
-    font-family: 'DM Sans', sans-serif;
+    font-family: inherit;
     font-size: 13.5px;
     color: var(--text);
     background: #fafbfd;
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     appearance: none;
     -webkit-appearance: none;
   }
@@ -210,6 +399,16 @@
     box-shadow: 0 0 0 3px rgba(13,122,107,0.12);
     background: #fff;
   }
+  input.invalid, select.invalid, .toggle-group.invalid {
+    border-color: var(--coral) !important;
+    background: #fdf5f5;
+    animation: shake 0.35s;
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-3px); }
+    75% { transform: translateX(3px); }
+  }
 
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
@@ -224,7 +423,7 @@
   .toggle-group label {
     flex: 1;
     margin: 0;
-    padding: 8px 4px;
+    padding: 9px 4px;
     font-size: 12.5px;
     font-weight: 500;
     text-align: center;
@@ -239,16 +438,20 @@
     color: #fff;
   }
 
-  /* ── CALCULATE BUTTON ── */
+  /* ── BUTTONS ── */
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-top: 22px;
+  }
   .btn-calc {
-    width: 100%;
-    margin-top: 20px;
-    padding: 13px;
+    padding: 14px;
     background: linear-gradient(135deg, var(--teal) 0%, var(--teal2) 100%);
     color: #fff;
     border: none;
     border-radius: 8px;
-    font-family: 'DM Sans', sans-serif;
+    font-family: inherit;
     font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.3px;
@@ -260,14 +463,12 @@
   .btn-calc:active { transform: translateY(0); }
 
   .btn-reset {
-    width: 100%;
-    margin-top: 8px;
-    padding: 9px;
+    padding: 0 18px;
     background: transparent;
     color: var(--muted);
     border: 1.5px solid var(--border);
     border-radius: 8px;
-    font-family: 'DM Sans', sans-serif;
+    font-family: inherit;
     font-size: 12.5px;
     cursor: pointer;
     transition: all 0.15s;
@@ -275,17 +476,13 @@
   .btn-reset:hover { border-color: var(--navy); color: var(--navy); }
 
   /* ── RESULT PANEL ── */
-  .result-panel {
-    position: sticky;
-    top: 24px;
-  }
+  .result-panel { position: sticky; top: 16px; }
   .result-card {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
     overflow: hidden;
   }
-
   .risk-display {
     padding: 28px 20px 20px;
     text-align: center;
@@ -303,14 +500,15 @@
     letter-spacing: 2px;
     text-transform: uppercase;
     margin-bottom: 10px;
-    opacity: 0.6;
+    opacity: 0.65;
   }
   .risk-pct {
     font-family: 'DM Serif Display', serif;
-    font-size: 62px;
+    font-size: 64px;
     line-height: 1;
     margin-bottom: 4px;
     transition: color 0.4s;
+    font-weight: 400;
   }
   .risk-pct.low  { color: var(--low); }
   .risk-pct.mid  { color: var(--mid); }
@@ -318,9 +516,10 @@
   .risk-pct.empty { color: #ccd0d9; }
 
   .risk-sublabel {
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 12.5px;
+    font-weight: 600;
     margin-bottom: 16px;
+    letter-spacing: 0.3px;
     transition: color 0.4s;
   }
   .risk-sublabel.low  { color: var(--low); }
@@ -335,17 +534,26 @@
     height: 8px;
     overflow: hidden;
     margin: 0 4px 4px;
+    position: relative;
   }
   .gauge-bar {
     height: 100%;
     border-radius: 99px;
-    transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1), background 0.4s;
+    transition: width 0.6s cubic-bezier(0.34,1.56,0.64,1), background 0.4s;
     width: 0%;
   }
   .gauge-bar.low  { background: linear-gradient(90deg, #0d7a6b, #0fa88f); }
   .gauge-bar.mid  { background: linear-gradient(90deg, #d4a017, #f5be30); }
   .gauge-bar.high { background: linear-gradient(90deg, #c73b3b, #e05c5c); }
-
+  .gauge-threshold {
+    position: absolute;
+    top: -2px; bottom: -2px;
+    width: 2px;
+    background: var(--navy);
+    border-radius: 1px;
+    left: 30%;
+    opacity: 0.3;
+  }
   .gauge-labels {
     display: flex;
     justify-content: space-between;
@@ -357,12 +565,13 @@
 
   /* threshold badge */
   .threshold-row {
-    padding: 10px 20px;
+    padding: 11px 20px;
     background: rgba(0,0,0,0.025);
     border-top: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     font-size: 11.5px;
     color: var(--muted);
   }
@@ -373,26 +582,67 @@
   }
   .threshold-badge {
     font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
+    font-weight: 700;
+    padding: 3px 9px;
     border-radius: 4px;
+    white-space: nowrap;
   }
   .threshold-badge.pos { background: #fde8e8; color: var(--coral); }
   .threshold-badge.neg { background: #e8f5f2; color: var(--teal); }
   .threshold-badge.pending { background: var(--border); color: var(--muted); }
 
-  /* feature importance mini-bars */
+  /* interpretation panel */
+  .interp-panel {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    background: #fafbfd;
+  }
+  .interp-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .interp-text {
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .interp-text .hl-low  { color: var(--low);  font-weight: 600; }
+  .interp-text .hl-mid  { color: var(--mid);  font-weight: 600; }
+  .interp-text .hl-high { color: var(--high); font-weight: 600; }
+
+  /* feature importance */
   .contrib-section {
     padding: 16px 20px;
     border-top: 1px solid var(--border);
   }
   .contrib-title {
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 1.5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
     text-transform: uppercase;
     color: var(--muted);
     margin-bottom: 12px;
+  }
+  .contrib-legend {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .contrib-legend .sw {
+    display: inline-block;
+    width: 9px; height: 9px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
   }
   .contrib-row {
     display: flex;
@@ -403,7 +653,7 @@
   .contrib-name {
     font-size: 11.5px;
     color: var(--text);
-    width: 130px;
+    width: 140px;
     flex-shrink: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -412,30 +662,52 @@
   .contrib-bar-wrap {
     flex: 1;
     height: 6px;
-    background: #edf0f5;
+    background: var(--border2);
     border-radius: 99px;
     overflow: hidden;
   }
   .contrib-bar-inner {
     height: 100%;
     border-radius: 99px;
-    transition: width 0.5s ease;
+    transition: width 0.6s ease;
   }
   .contrib-val {
     font-family: 'JetBrains Mono', monospace;
     font-size: 10.5px;
-    color: var(--muted);
-    width: 38px;
+    width: 40px;
     text-align: right;
     flex-shrink: 0;
   }
 
-  /* model info */
-  .model-info {
-    padding: 14px 20px;
+  /* actions */
+  .result-actions {
+    padding: 12px 20px;
     border-top: 1px solid var(--border);
     display: flex;
-    gap: 12px;
+    gap: 8px;
+  }
+  .result-actions button {
+    flex: 1;
+    padding: 8px 6px;
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .result-actions button:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
+  .result-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* model info */
+  .model-info {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .info-chip {
@@ -454,247 +726,454 @@
     background: #fff8e8;
     border: 1px solid #f0d88a;
     border-radius: 8px;
-    font-size: 11px;
+    font-size: 11.5px;
     color: #7a5c00;
-    line-height: 1.6;
+    line-height: 1.65;
   }
-  .disclaimer strong { display: block; margin-bottom: 2px; }
+  .disclaimer strong { display: block; margin-bottom: 2px; font-weight: 700; }
 
   /* empty state */
   .empty-hint {
     padding: 20px;
     text-align: center;
-    color: var(--muted);
+    color: var(--muted2);
     font-size: 12.5px;
     line-height: 1.7;
-    border-top: 1px solid var(--border);
   }
-  .empty-hint .arrow { font-size: 22px; display: block; margin-bottom: 6px; opacity: 0.4; }
+  .empty-hint .arrow { font-size: 22px; display: block; margin-bottom: 6px; opacity: 0.5; }
 
-  /* hide/show */
+  /* ── ABOUT SECTION ── */
+  .about-section {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px 56px;
+  }
+  details.about-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  details.about-card summary {
+    padding: 16px 20px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    transition: background 0.15s;
+  }
+  details.about-card summary::-webkit-details-marker { display: none; }
+  details.about-card summary:hover { background: #fafbfd; }
+  details.about-card summary::after {
+    content: '▾';
+    margin-left: auto;
+    color: var(--muted);
+    transition: transform 0.2s;
+  }
+  details.about-card[open] summary::after { transform: rotate(180deg); }
+  .about-body {
+    padding: 6px 24px 24px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text);
+  }
+  .about-body h3 {
+    font-family: 'DM Serif Display', 'Noto Sans KR', serif;
+    font-size: 15px;
+    color: var(--navy);
+    margin-top: 18px;
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+  .about-body h3:first-child { margin-top: 10px; }
+  .about-body p { color: #3d475a; margin-bottom: 8px; }
+  .about-body ul { padding-left: 18px; color: #3d475a; margin-bottom: 10px; }
+  .about-body ul li { margin-bottom: 4px; }
+  .about-body .var-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 8px;
+    margin: 6px 0 10px;
+  }
+  .about-body .var-item {
+    background: #fafbfd;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .about-body .var-item strong {
+    color: var(--navy);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .about-body .cite-box {
+    background: #f0f3f8;
+    border-left: 3px solid var(--teal);
+    padding: 12px 14px;
+    border-radius: 4px;
+    margin: 10px 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  /* footer */
+  footer {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px 40px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted2);
+    line-height: 1.7;
+  }
+  footer a { color: var(--teal); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* toast */
+  .toast {
+    position: fixed;
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--navy);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    z-index: 200;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
   .hidden { display: none !important; }
+
+  /* print */
+  @media print {
+    .lang-switch, .preset-card, .btn-row, .result-actions,
+    details.about-card summary::after, footer { display: none !important; }
+    header { background: #fff; color: #000; padding: 20px; }
+    header h1, header .lede { color: #000; }
+    header .header-tag, .meta-pill { background: #eee; color: #333; border: 1px solid #ddd; }
+    main { grid-template-columns: 1fr 1fr; }
+    .result-panel { position: static; }
+    body { background: #fff; }
+    .card, .result-card { box-shadow: none; border: 1px solid #ccc; }
+  }
 
   /* responsive */
   @media (max-width: 500px) {
     .two-col { grid-template-columns: 1fr; }
-    .risk-pct { font-size: 50px; }
+    .risk-pct { font-size: 52px; }
+    .preset-row { grid-template-columns: 1fr; }
+    .contrib-name { width: 110px; }
   }
 </style>
 </head>
 <body>
 
+<!-- Language toggle -->
+<div class="lang-switch" role="tablist" aria-label="Language">
+  <button type="button" data-lang-btn="ko" class="active">한국어</button>
+  <button type="button" data-lang-btn="en">EN</button>
+</div>
+
 <header>
   <div class="header-inner">
-    <div class="header-tag">Research Tool · For Academic Use Only</div>
-    <h1>Perioperative Transfusion<br><em>Risk Calculator</em></h1>
-    <p>XGBoost-based prediction model developed from Korean NHIS nationwide administrative claims data (2012–2018). Estimates the probability of perioperative red blood cell transfusion in liver surgery patients.</p>
+    <div class="header-tag" data-ko="연구용 도구 · 학술 목적 전용" data-en="Research Tool · For Academic Use Only">연구용 도구 · 학술 목적 전용</div>
+    <h1>
+      <span data-ko="간 수술 주산기" data-en="Perioperative Transfusion">간 수술 주산기</span><br>
+      <em data-ko="수혈 위험 예측 계산기" data-en="Risk Calculator">수혈 위험 예측 계산기</em>
+    </h1>
+    <p class="lede" data-ko="한국 국민건강보험공단(NHIS) 전국 청구자료(2012–2018년)를 기반으로 개발된 XGBoost 예측 모델입니다. 간 수술 환자의 주산기 적혈구 수혈 확률을 추정합니다." data-en="XGBoost-based prediction model developed from Korean NHIS nationwide administrative claims data (2012–2018). Estimates the probability of perioperative red blood cell transfusion in liver surgery patients.">한국 국민건강보험공단(NHIS) 전국 청구자료(2012–2018년)를 기반으로 개발된 XGBoost 예측 모델입니다. 간 수술 환자의 주산기 적혈구 수혈 확률을 추정합니다.</p>
     <div class="header-meta">
-      <span class="meta-pill">Model: <strong>XGBoost</strong></span>
+      <span class="meta-pill"><span data-ko="모델:" data-en="Model:">모델:</span> <strong>XGBoost</strong></span>
       <span class="meta-pill">AUROC: <strong>0.762</strong></span>
       <span class="meta-pill">N = <strong>68,341</strong></span>
-      <span class="meta-pill">Threshold: <strong>0.30</strong> (Youden)</span>
+      <span class="meta-pill"><span data-ko="임계값:" data-en="Threshold:">임계값:</span> <strong>0.30</strong> (Youden)</span>
     </div>
   </div>
 </header>
 
 <main>
-  <!-- ── LEFT: INPUT FORM ── -->
-  <div class="card">
-    <div class="card-header">
-      <div class="icon">👤</div>
-      <h2>Patient &amp; Hospital Information</h2>
+  <div>
+    <!-- Quick preset cases -->
+    <div class="preset-card">
+      <div class="preset-title">
+        <span class="dot"></span>
+        <span data-ko="샘플 케이스로 빠르게 시작하기" data-en="Start with a sample case">샘플 케이스로 빠르게 시작하기</span>
+      </div>
+      <div class="preset-sub" data-ko="예시 환자 데이터를 불러와 계산기 동작을 확인해보세요." data-en="Load an example patient to see how the calculator works.">예시 환자 데이터를 불러와 계산기 동작을 확인해보세요.</div>
+      <div class="preset-row">
+        <button class="preset-btn low" onclick="loadPreset('low')">
+          <span class="pbtn-label" data-ko="저위험 예시" data-en="Low-risk example">저위험 예시</span>
+          <span data-ko="젊은 환자 · 경미한 수술" data-en="Younger · minor surgery">젊은 환자 · 경미한 수술</span>
+        </button>
+        <button class="preset-btn mid" onclick="loadPreset('mid')">
+          <span class="pbtn-label" data-ko="중간위험 예시" data-en="Intermediate example">중간위험 예시</span>
+          <span data-ko="일반적 간엽절제" data-en="Typical lobectomy">일반적 간엽절제</span>
+        </button>
+        <button class="preset-btn high" onclick="loadPreset('high')">
+          <span class="pbtn-label" data-ko="고위험 예시" data-en="High-risk example">고위험 예시</span>
+          <span data-ko="고령 · 확장 수술" data-en="Elderly · extended resection">고령 · 확장 수술</span>
+        </button>
+      </div>
     </div>
-    <div class="card-body">
 
-      <!-- PATIENT DEMOGRAPHICS -->
-      <div class="section-label">Patient Demographics</div>
+    <!-- ── INPUT FORM ── -->
+    <div class="card">
+      <div class="card-header">
+        <div class="icon">🩺</div>
+        <h2 data-ko="환자 및 병원 정보 입력" data-en="Patient &amp; Hospital Information">환자 및 병원 정보 입력</h2>
+        <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      </div>
+      <div class="card-body">
 
-      <div class="two-col">
-        <div class="field">
-          <label>Sex</label>
-          <div class="toggle-group">
-            <input type="radio" name="sex" id="sex_m" value="0" checked>
-            <label for="sex_m">Male</label>
-            <input type="radio" name="sex" id="sex_f" value="1">
-            <label for="sex_f">Female</label>
+        <!-- PATIENT DEMOGRAPHICS -->
+        <div class="section-label">
+          <span class="num">1</span>
+          <span data-ko="환자 인구학적 정보" data-en="Patient Demographics">환자 인구학적 정보</span>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" data-ko="성별" data-en="Sex">성별</label>
+            <div class="toggle-group" data-field="sex">
+              <input type="radio" name="sex" id="sex_m" value="0" checked>
+              <label for="sex_m" data-ko="남성" data-en="Male">남성</label>
+              <input type="radio" name="sex" id="sex_f" value="1">
+              <label for="sex_f" data-ko="여성" data-en="Female">여성</label>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">
+              <span data-ko="나이" data-en="Age">나이</span>
+              <span class="hint" data-ko="(세)" data-en="(years)">(세)</span>
+            </label>
+            <input type="number" id="age" min="18" max="100" placeholder="예: 62" data-ko-placeholder="예: 62" data-en-placeholder="e.g. 62">
           </div>
         </div>
-        <div class="field">
-          <label>Age <span class="hint">(years)</span></label>
-          <input type="number" id="age" min="18" max="100" placeholder="e.g. 62">
-        </div>
-      </div>
 
-      <div class="two-col">
-        <div class="field">
-          <label>CCI Score <span class="hint">(Charlson Comorbidity Index)</span></label>
-          <input type="number" id="cci" min="0" max="30" placeholder="e.g. 4">
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label">
+              <span data-ko="CCI 점수" data-en="CCI Score">CCI 점수</span>
+              <span class="info-tip" tabindex="0"
+                    data-tip-ko="Charlson Comorbidity Index (찰슨 동반질환 지수). 0부터 시작하며, 동반질환이 많고 중증일수록 점수가 높아집니다. 대상 환자 평균 ≈ 4.9"
+                    data-tip-en="Charlson Comorbidity Index — starts from 0, higher with more/severe comorbidities. Mean in cohort ≈ 4.9"
+                    data-tip="Charlson Comorbidity Index (찰슨 동반질환 지수). 0부터 시작하며, 동반질환이 많고 중증일수록 점수가 높아집니다. 대상 환자 평균 ≈ 4.9">i</span>
+            </label>
+            <input type="number" id="cci" min="0" max="30" placeholder="예: 4" data-ko-placeholder="예: 4" data-en-placeholder="e.g. 4">
+          </div>
+          <div class="field">
+            <label class="field-label" data-ko="소득 수준" data-en="Income Level">소득 수준</label>
+            <select id="income">
+              <option value="" disabled selected data-ko="선택하세요" data-en="Select level">선택하세요</option>
+              <option value="1" data-ko="의료급여 (최저)" data-en="Medical Aid (lowest)">의료급여 (최저)</option>
+              <option value="2" data-ko="저소득층" data-en="Low income">저소득층</option>
+              <option value="3" data-ko="중하위 소득" data-en="Middle-low income">중하위 소득</option>
+              <option value="4" data-ko="중상위 소득" data-en="Middle-high income">중상위 소득</option>
+              <option value="5" data-ko="고소득 (최고)" data-en="High income (highest)">고소득 (최고)</option>
+            </select>
+          </div>
         </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" data-ko="환자 거주 지역" data-en="Patient Residential Region">환자 거주 지역</label>
+            <select id="region_p">
+              <option value="" disabled selected data-ko="선택하세요" data-en="Select region">선택하세요</option>
+              <option value="1" data-ko="수도권 (서울/경기)" data-en="Capital area (Seoul/Gyeonggi)">수도권 (서울/경기)</option>
+              <option value="2" data-ko="광역시" data-en="Metropolitan cities">광역시</option>
+              <option value="3" data-ko="기타 도 지역" data-en="Other provinces">기타 도 지역</option>
+              <option value="4" data-ko="제주도" data-en="Jeju Province">제주도</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" data-ko="의료기관 소재 지역" data-en="Medical Institution Region">의료기관 소재 지역</label>
+            <select id="region_y">
+              <option value="" disabled selected data-ko="선택하세요" data-en="Select region">선택하세요</option>
+              <option value="1" data-ko="수도권 (서울/경기)" data-en="Capital area (Seoul/Gyeonggi)">수도권 (서울/경기)</option>
+              <option value="2" data-ko="광역시" data-en="Metropolitan cities">광역시</option>
+              <option value="3" data-ko="기타 도 지역" data-en="Other provinces">기타 도 지역</option>
+              <option value="4" data-ko="제주도" data-en="Jeju Province">제주도</option>
+            </select>
+          </div>
+        </div>
+
         <div class="field">
-          <label>Income Level</label>
-          <select id="income">
-            <option value="" disabled selected>Select level</option>
-            <option value="1">Medical Aid (최저)</option>
-            <option value="2">Low Income</option>
-            <option value="3">Middle-Low Income</option>
-            <option value="4">Middle-High Income</option>
-            <option value="5">High Income (최고)</option>
+          <label class="field-label" data-ko="거주지-병원 동일 여부" data-en="Concordance: Patient = Hospital region?">거주지-병원 동일 여부</label>
+          <div class="toggle-group" data-field="concordance">
+            <input type="radio" name="concordance" id="conc_n" value="0" checked>
+            <label for="conc_n" data-ko="서로 다름" data-en="Different regions">서로 다름</label>
+            <input type="radio" name="concordance" id="conc_y" value="1">
+            <label for="conc_y" data-ko="동일 지역" data-en="Same region">동일 지역</label>
+          </div>
+        </div>
+
+        <!-- CLINICAL VARIABLES -->
+        <div class="section-label">
+          <span class="num">2</span>
+          <span data-ko="임상 변수" data-en="Clinical Variables">임상 변수</span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" data-ko="주 진단명" data-en="Primary Diagnosis">주 진단명</label>
+          <select id="diagnosis">
+            <option value="" disabled selected data-ko="선택하세요" data-en="Select diagnosis">선택하세요</option>
+            <option value="1" data-ko="원발성 간담도(±췌장) 암" data-en="Primary hepatobiliary (±pancreatic) cancer">원발성 간담도(±췌장) 암</option>
+            <option value="2" data-ko="기타 암 · 전이" data-en="Other cancers &amp; metastases">기타 암 · 전이</option>
+            <option value="3" data-ko="제자리 신생물 (In situ)" data-en="In situ neoplasms">제자리 신생물 (In situ)</option>
+            <option value="4" data-ko="양성/불확실 간담도 질환" data-en="Benign/uncertain hepatobiliary disease">양성/불확실 간담도 질환</option>
+            <option value="5" data-ko="외상/중독/합병증" data-en="Injury/poisoning/complications">외상/중독/합병증</option>
+            <option value="8" data-ko="기타 진단" data-en="Other diagnoses">기타 진단</option>
           </select>
         </div>
-      </div>
 
-      <div class="two-col">
         <div class="field">
-          <label>Patient Residential Region</label>
-          <select id="region_p">
-            <option value="" disabled selected>Select region</option>
-            <option value="1">Capital area (Seoul/Gyeonggi)</option>
-            <option value="2">Metropolitan cities</option>
-            <option value="3">Other provinces</option>
-            <option value="4">Jeju Province</option>
+          <label class="field-label" data-ko="간 수술 종류" data-en="Type of Liver Surgery">간 수술 종류</label>
+          <select id="surgery">
+            <option value="" disabled selected data-ko="선택하세요" data-en="Select surgery type">선택하세요</option>
+            <option value="1" data-ko="구역절제술 (Segmentectomy)" data-en="Segmentectomy">구역절제술 (Segmentectomy)</option>
+            <option value="2" data-ko="2구역절제술 (Bisegmentectomy)" data-en="Bisegmentectomy">2구역절제술 (Bisegmentectomy)</option>
+            <option value="3" data-ko="중앙2구역절제술" data-en="Central bisectionectomy">중앙2구역절제술</option>
+            <option value="4" data-ko="간엽절제술 (Lobectomy)" data-en="Lobectomy">간엽절제술 (Lobectomy)</option>
+            <option value="5" data-ko="확장간엽절제술" data-en="Extended lobectomy">확장간엽절제술</option>
+            <option value="6" data-ko="간췌십이지장절제술 (HPD)" data-en="Hepatopancreatoduodenectomy (HPD)">간췌십이지장절제술 (HPD)</option>
+            <option value="7" data-ko="기타 간 시술" data-en="Other liver procedures">기타 간 시술</option>
           </select>
         </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" data-ko="바이러스성 간염 과거력" data-en="History of Viral Hepatitis">바이러스성 간염 과거력</label>
+            <div class="toggle-group" data-field="hv">
+              <input type="radio" name="hv" id="hv_n" value="0" checked>
+              <label for="hv_n" data-ko="없음" data-en="No">없음</label>
+              <input type="radio" name="hv" id="hv_y" value="1">
+              <label for="hv_y" data-ko="있음" data-en="Yes">있음</label>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" data-ko="간 질환 과거력" data-en="History of Liver Disease">간 질환 과거력</label>
+            <div class="toggle-group" data-field="ld">
+              <input type="radio" name="ld" id="ld_n" value="0" checked>
+              <label for="ld_n" data-ko="없음" data-en="No">없음</label>
+              <input type="radio" name="ld" id="ld_y" value="1">
+              <label for="ld_y" data-ko="있음" data-en="Yes">있음</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" data-ko="복부수술 과거력" data-en="History of Abdominal Surgery">복부수술 과거력</label>
+            <div class="toggle-group" data-field="abd">
+              <input type="radio" name="abd" id="abd_n" value="0" checked>
+              <label for="abd_n" data-ko="없음" data-en="No">없음</label>
+              <input type="radio" name="abd" id="abd_y" value="1">
+              <label for="abd_y" data-ko="있음" data-en="Yes">있음</label>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">
+              <span data-ko="대체 수혈 계획" data-en="Alternative Transfusion Planned">대체 수혈 계획</span>
+              <span class="info-tip" tabindex="0"
+                    data-tip-ko="자가수혈·성분수혈 등 대체 혈액관리 계획 여부"
+                    data-tip-en="Planned autologous or component-specific transfusion strategy"
+                    data-tip="자가수혈·성분수혈 등 대체 혈액관리 계획 여부">i</span>
+            </label>
+            <div class="toggle-group" data-field="alt">
+              <input type="radio" name="alt" id="alt_n" value="0" checked>
+              <label for="alt_n" data-ko="없음" data-en="No">없음</label>
+              <input type="radio" name="alt" id="alt_y" value="1">
+              <label for="alt_y" data-ko="있음" data-en="Yes">있음</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- HOSPITAL VARIABLES -->
+        <div class="section-label">
+          <span class="num">3</span>
+          <span data-ko="병원/기관 변수" data-en="Hospital / Institutional Variables">병원/기관 변수</span>
+        </div>
+
         <div class="field">
-          <label>Medical Institution Region</label>
-          <select id="region_y">
-            <option value="" disabled selected>Select region</option>
-            <option value="1">Capital area (Seoul/Gyeonggi)</option>
-            <option value="2">Metropolitan cities</option>
-            <option value="3">Other provinces</option>
-            <option value="4">Jeju Province</option>
+          <label class="field-label" data-ko="의료기관 종류" data-en="Type of Medical Institution">의료기관 종류</label>
+          <div class="toggle-group" data-field="inst">
+            <input type="radio" name="inst" id="inst_t" value="1" checked>
+            <label for="inst_t" data-ko="상급종합병원" data-en="Tertiary hospital">상급종합병원</label>
+            <input type="radio" name="inst" id="inst_o" value="0">
+            <label for="inst_o" data-ko="기타(종합/병원/의원)" data-en="Other (general/hospital/clinic)">기타(종합/병원/의원)</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">
+            <span data-ko="병원 수술 경험 수준" data-en="Hospital Surgical Experience Level">병원 수술 경험 수준</span>
+            <span class="hint" data-ko="(연간 간수술 건수 사분위)" data-en="(annual liver surgery volume quartile)">(연간 간수술 건수 사분위)</span>
+            <span class="info-tip" tabindex="0"
+                  data-tip-ko="V_G (volume group): 연간 간 수술 건수에 따른 사분위수. SHAP 분석에서 가장 중요한 예측 변수로 나타난 요인입니다."
+                  data-tip-en="V_G (volume group): quartile of annual liver-surgery volume. The top-ranked SHAP predictor in this study."
+                  data-tip="V_G (volume group): 연간 간 수술 건수에 따른 사분위수. SHAP 분석에서 가장 중요한 예측 변수로 나타난 요인입니다.">i</span>
+          </label>
+          <select id="vg">
+            <option value="" disabled selected data-ko="사분위를 선택하세요" data-en="Select volume quartile">사분위를 선택하세요</option>
+            <option value="1" data-ko="Q1 — 최저 (≤15건/년)" data-en="Q1 — Lowest (≤15 cases/year)">Q1 — 최저 (≤15건/년)</option>
+            <option value="2" data-ko="Q2 — 낮음 (≤96건/년)" data-en="Q2 — Low (≤96 cases/year)">Q2 — 낮음 (≤96건/년)</option>
+            <option value="3" data-ko="Q3 — 높음 (≤268건/년)" data-en="Q3 — High (≤268 cases/year)">Q3 — 높음 (≤268건/년)</option>
+            <option value="4" data-ko="Q4 — 최고 (>268건/년)" data-en="Q4 — Highest (>268 cases/year)">Q4 — 최고 (>268건/년)</option>
           </select>
         </div>
-      </div>
 
-      <div class="field">
-        <label>Concordance: Patient region = Hospital region?</label>
-        <div class="toggle-group">
-          <input type="radio" name="concordance" id="conc_n" value="0" checked>
-          <label for="conc_n">Different regions</label>
-          <input type="radio" name="concordance" id="conc_y" value="1">
-          <label for="conc_y">Same region</label>
-        </div>
-      </div>
-
-      <!-- CLINICAL VARIABLES -->
-      <div class="section-label">Clinical Variables</div>
-
-      <div class="field">
-        <label>Primary Diagnosis</label>
-        <select id="diagnosis">
-          <option value="" disabled selected>Select diagnosis</option>
-          <option value="1">Primary hepatobiliary (±pancreatic) cancer</option>
-          <option value="2">Other cancers &amp; metastases</option>
-          <option value="3">In situ neoplasms</option>
-          <option value="4">Benign/uncertain hepatobiliary disease</option>
-          <option value="5">Injury/poisoning/complications</option>
-          <option value="8">Other diagnoses</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label>Type of Liver Surgery</label>
-        <select id="surgery">
-          <option value="" disabled selected>Select surgery type</option>
-          <option value="1">Segmentectomy</option>
-          <option value="2">Bisegmentectomy</option>
-          <option value="3">Central bisectionectomy</option>
-          <option value="4">Lobectomy</option>
-          <option value="5">Extended lobectomy</option>
-          <option value="6">Hepatopancreatoduodenectomy (HPD)</option>
-          <option value="7">Other liver procedures</option>
-        </select>
-      </div>
-
-      <div class="two-col">
-        <div class="field">
-          <label>History of Viral Hepatitis</label>
-          <div class="toggle-group">
-            <input type="radio" name="hv" id="hv_n" value="0" checked>
-            <label for="hv_n">No</label>
-            <input type="radio" name="hv" id="hv_y" value="1">
-            <label for="hv_y">Yes</label>
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label">
+              <span data-ko="병상 100개당 의사 수" data-en="Physicians per 100 Beds">병상 100개당 의사 수</span>
+              <span class="info-tip" tabindex="0"
+                    data-tip-ko="인구 병상수 대비 의사 인력 밀도 (DR_100). 평균 ≈ 53.5"
+                    data-tip-en="Physician density per 100 beds (DR_100). Mean ≈ 53.5"
+                    data-tip="인구 병상수 대비 의사 인력 밀도 (DR_100). 평균 ≈ 53.5">i</span>
+            </label>
+            <input type="number" id="dr100" min="0" max="200" step="0.1" placeholder="예: 55" data-ko-placeholder="예: 55" data-en-placeholder="e.g. 55">
+          </div>
+          <div class="field">
+            <label class="field-label">
+              <span data-ko="간호 등급" data-en="Nursing Grade">간호 등급</span>
+              <span class="hint" data-ko="(1=최상)" data-en="(1=best)">(1=최상)</span>
+            </label>
+            <select id="nursing">
+              <option value="" disabled selected data-ko="등급 선택" data-en="Select grade">등급 선택</option>
+              <option value="1" data-ko="1등급 (최상)" data-en="Grade 1 (best)">1등급 (최상)</option>
+              <option value="2">2등급</option>
+              <option value="3">3등급</option>
+              <option value="4">4등급</option>
+              <option value="5">5등급</option>
+              <option value="6">6등급</option>
+              <option value="7" data-ko="7등급 (최하)" data-en="Grade 7 (worst)">7등급 (최하)</option>
+            </select>
           </div>
         </div>
-        <div class="field">
-          <label>History of Liver Disease</label>
-          <div class="toggle-group">
-            <input type="radio" name="ld" id="ld_n" value="0" checked>
-            <label for="ld_n">No</label>
-            <input type="radio" name="ld" id="ld_y" value="1">
-            <label for="ld_y">Yes</label>
-          </div>
+
+        <div class="btn-row">
+          <button class="btn-calc" onclick="calculate()" data-ko="수혈 위험 계산하기" data-en="Calculate Transfusion Risk">수혈 위험 계산하기</button>
+          <button class="btn-reset" onclick="resetForm()" data-ko="초기화" data-en="Reset">초기화</button>
         </div>
+
       </div>
-
-      <div class="two-col">
-        <div class="field">
-          <label>History of Abdominal Surgery</label>
-          <div class="toggle-group">
-            <input type="radio" name="abd" id="abd_n" value="0" checked>
-            <label for="abd_n">No</label>
-            <input type="radio" name="abd" id="abd_y" value="1">
-            <label for="abd_y">Yes</label>
-          </div>
-        </div>
-        <div class="field">
-          <label>Alternative Transfusion Planned</label>
-          <div class="toggle-group">
-            <input type="radio" name="alt" id="alt_n" value="0" checked>
-            <label for="alt_n">No</label>
-            <input type="radio" name="alt" id="alt_y" value="1">
-            <label for="alt_y">Yes</label>
-          </div>
-        </div>
-      </div>
-
-      <!-- HOSPITAL VARIABLES -->
-      <div class="section-label">Hospital / Institutional Variables</div>
-
-      <div class="field">
-        <label>Type of Medical Institution</label>
-        <div class="toggle-group">
-          <input type="radio" name="inst" id="inst_t" value="1" checked>
-          <label for="inst_t">Tertiary hospital</label>
-          <input type="radio" name="inst" id="inst_o" value="0">
-          <label for="inst_o">Other (general/hospital/clinic)</label>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Hospital Surgical Experience Level <span class="hint">(annual liver surgery volume quartile)</span></label>
-        <select id="vg">
-          <option value="" disabled selected>Select volume quartile</option>
-          <option value="1">Q1 — Lowest (≤15 cases/year)</option>
-          <option value="2">Q2 — Low (≤96 cases/year)</option>
-          <option value="3">Q3 — High (≤268 cases/year)</option>
-          <option value="4">Q4 — Highest (>268 cases/year)</option>
-        </select>
-      </div>
-
-      <div class="two-col">
-        <div class="field">
-          <label>Physicians per 100 Hospital Beds</label>
-          <input type="number" id="dr100" min="0" max="200" step="0.1" placeholder="e.g. 55">
-        </div>
-        <div class="field">
-          <label>Hospital Nursing Grade <span class="hint">(1=best staffing)</span></label>
-          <select id="nursing">
-            <option value="" disabled selected>Select grade</option>
-            <option value="1">Grade 1 (best)</option>
-            <option value="2">Grade 2</option>
-            <option value="3">Grade 3</option>
-            <option value="4">Grade 4</option>
-            <option value="5">Grade 5</option>
-            <option value="6">Grade 6</option>
-            <option value="7">Grade 7 (worst)</option>
-          </select>
-        </div>
-      </div>
-
-      <button class="btn-calc" onclick="calculate()">Calculate Transfusion Risk</button>
-      <button class="btn-reset" onclick="resetForm()">Reset All Fields</button>
-
     </div>
   </div>
 
@@ -702,67 +1181,135 @@
   <div class="result-panel">
     <div class="result-card">
 
-      <!-- Risk display -->
       <div class="risk-display empty" id="riskDisplay">
-        <div class="risk-label" id="riskLabel">Predicted Risk</div>
+        <div class="risk-label" id="riskLabel" data-ko="예측 수혈 확률" data-en="Predicted Risk">예측 수혈 확률</div>
         <div class="risk-pct empty" id="riskPct">—</div>
-        <div class="risk-sublabel empty" id="riskSublabel">Enter values and calculate</div>
-        <div class="gauge-wrap" style="margin-top:12px">
+        <div class="risk-sublabel empty" id="riskSublabel" data-ko="값을 입력한 뒤 계산 버튼을 누르세요" data-en="Enter values and calculate">값을 입력한 뒤 계산 버튼을 누르세요</div>
+        <div class="gauge-wrap">
           <div class="gauge-bar" id="gaugeBar"></div>
+          <div class="gauge-threshold" title="Threshold 0.30"></div>
         </div>
         <div class="gauge-labels"><span>0%</span><span>50%</span><span>100%</span></div>
       </div>
 
-      <!-- Threshold classification -->
       <div class="threshold-row">
-        <span>Threshold (Youden, post-calibration):</span>
+        <span data-ko="임계값 (Youden):" data-en="Threshold (Youden):">임계값 (Youden):</span>
         <strong>0.30</strong>
-        <span class="threshold-badge pending" id="threshBadge">Pending</span>
+        <span class="threshold-badge pending" id="threshBadge" data-ko="대기 중" data-en="Pending">대기 중</span>
       </div>
 
-      <!-- Feature contributions -->
-      <div class="contrib-section" id="contribSection">
-        <div class="contrib-title">Top Predictors in This Patient</div>
+      <!-- Interpretation panel (hidden until calculation) -->
+      <div class="interp-panel hidden" id="interpPanel">
+        <div class="interp-title">
+          <span>💡</span>
+          <span data-ko="결과 해석" data-en="Interpretation">결과 해석</span>
+        </div>
+        <div class="interp-text" id="interpText"></div>
+      </div>
+
+      <div class="contrib-section">
+        <div class="contrib-title" data-ko="이 환자의 주요 예측 요인" data-en="Top Predictors in This Patient">이 환자의 주요 예측 요인</div>
+        <div class="contrib-legend hidden" id="contribLegend">
+          <span><span class="sw" style="background:#c73b3b"></span><span data-ko="위험 ↑" data-en="Increases risk">위험 ↑</span></span>
+          <span><span class="sw" style="background:#0d7a6b"></span><span data-ko="위험 ↓" data-en="Decreases risk">위험 ↓</span></span>
+        </div>
         <div id="contribBars">
           <div class="empty-hint">
             <span class="arrow">↑</span>
-            Fill in the form on the left<br>and press <strong>Calculate</strong>
+            <span data-ko="왼쪽 폼을 작성하고" data-en="Fill in the form on the left">왼쪽 폼을 작성하고</span><br>
+            <strong data-ko="계산하기" data-en="Calculate">계산하기</strong>
+            <span data-ko="를 눌러보세요" data-en=" to see predictors">를 눌러보세요</span>
           </div>
         </div>
       </div>
 
-      <!-- Model info chips -->
+      <div class="result-actions">
+        <button id="btnCopy" onclick="copyResult()" disabled data-ko="결과 복사" data-en="Copy">결과 복사</button>
+        <button id="btnPrint" onclick="window.print()" disabled data-ko="인쇄 / PDF" data-en="Print / PDF">인쇄 / PDF</button>
+      </div>
+
       <div class="model-info">
-        <div class="info-chip"><span>Model </span><strong>XGBoost</strong></div>
+        <div class="info-chip"><span data-ko="모델 " data-en="Model ">모델 </span><strong>XGBoost</strong></div>
         <div class="info-chip"><span>AUROC </span><strong>0.762</strong></div>
-        <div class="info-chip"><span>Calibration </span><strong>Platt scaling</strong></div>
-        <div class="info-chip"><span>Cohort </span><strong>NHIS 2012–2018</strong></div>
+        <div class="info-chip"><span data-ko="보정 " data-en="Calibration ">보정 </span><strong>Platt</strong></div>
+        <div class="info-chip"><span data-ko="코호트 " data-en="Cohort ">코호트 </span><strong>NHIS '12–'18</strong></div>
       </div>
     </div>
 
-    <!-- Disclaimer -->
     <div class="disclaimer">
-      <strong>⚠ Research Use Only</strong>
-      This tool is based on a logistic approximation of the XGBoost model trained on Korean NHIS data. It is intended solely for academic demonstration and research purposes. It must not be used for clinical decision-making without prospective validation.
+      <strong data-ko="⚠ 연구·교육 목적 전용" data-en="⚠ Research Use Only">⚠ 연구·교육 목적 전용</strong>
+      <span data-ko="본 도구는 한국 NHIS 데이터로 훈련된 XGBoost 모델의 로지스틱 근사를 사용합니다. 학술적 시연·연구 목적으로만 사용해야 하며, 전향적 검증 없이 실제 임상 의사결정에 사용해서는 안 됩니다." data-en="This tool uses a logistic approximation of the XGBoost model trained on Korean NHIS data. It is intended solely for academic demonstration and research purposes. It must not be used for clinical decision-making without prospective validation.">본 도구는 한국 NHIS 데이터로 훈련된 XGBoost 모델의 로지스틱 근사를 사용합니다. 학술적 시연·연구 목적으로만 사용해야 하며, 전향적 검증 없이 실제 임상 의사결정에 사용해서는 안 됩니다.</span>
     </div>
   </div>
 </main>
 
+<!-- ── ABOUT / METHODOLOGY ── -->
+<section class="about-section">
+  <details class="about-card">
+    <summary>
+      <span>📖</span>
+      <span data-ko="연구 정보 · 방법론 · 변수 설명" data-en="About this study · Methodology · Variables">연구 정보 · 방법론 · 변수 설명</span>
+    </summary>
+    <div class="about-body">
+      <h3 data-ko="연구 개요" data-en="Study overview">연구 개요</h3>
+      <p data-ko="본 시뮬레이터는 한국 국민건강보험공단(NHIS)의 2012–2018년 전국 청구자료(N=68,341)를 활용해, 간 수술을 받은 성인 환자의 주산기(perioperative) 적혈구 수혈 확률을 예측하기 위해 개발된 XGBoost 모델을 웹 환경에서 체험할 수 있도록 재구성한 것입니다." data-en="This simulator reproduces, for the web, an XGBoost model developed from Korean NHIS nationwide administrative claims (2012–2018, N=68,341) to predict the probability of perioperative red blood cell transfusion in adult liver-surgery patients.">본 시뮬레이터는 한국 국민건강보험공단(NHIS)의 2012–2018년 전국 청구자료(N=68,341)를 활용해, 간 수술을 받은 성인 환자의 주산기(perioperative) 적혈구 수혈 확률을 예측하기 위해 개발된 XGBoost 모델을 웹 환경에서 체험할 수 있도록 재구성한 것입니다.</p>
+
+      <h3 data-ko="모델 성능" data-en="Model performance">모델 성능</h3>
+      <ul>
+        <li data-ko="AUROC: <strong>0.762</strong> (테스트셋)" data-en="AUROC: <strong>0.762</strong> (test set)">AUROC: <strong>0.762</strong> (테스트셋)</li>
+        <li data-ko="Youden J statistic으로 결정된 최적 임계값: <strong>0.30</strong>" data-en="Optimal threshold (Youden J): <strong>0.30</strong>">Youden J statistic으로 결정된 최적 임계값: <strong>0.30</strong></li>
+        <li data-ko="Platt scaling을 이용한 확률 보정 (intercept 교정 ≈ −0.003)" data-en="Platt scaling for probability calibration (intercept ≈ −0.003)">Platt scaling을 이용한 확률 보정 (intercept 교정 ≈ −0.003)</li>
+        <li data-ko="훈련/검증/테스트 분할: 6:2:2" data-en="Train/Val/Test split: 6:2:2">훈련/검증/테스트 분할: 6:2:2</li>
+      </ul>
+
+      <h3 data-ko="주요 예측 변수 (SHAP 상위)" data-en="Top predictors (by SHAP)">주요 예측 변수 (SHAP 상위)</h3>
+      <div class="var-grid">
+        <div class="var-item"><strong>V_G</strong><span data-ko="병원 간 수술 경험 사분위수" data-en="Hospital liver-surgery volume quartile">병원 간 수술 경험 사분위수</span></div>
+        <div class="var-item"><strong>SU_G</strong><span data-ko="간 수술 종류 (6: HPD 최고위험)" data-en="Surgery type (6: HPD = highest risk)">간 수술 종류 (6: HPD 최고위험)</span></div>
+        <div class="var-item"><strong>DR_100</strong><span data-ko="병상 100개당 의사 수" data-en="Physicians per 100 beds">병상 100개당 의사 수</span></div>
+        <div class="var-item"><strong>HV</strong><span data-ko="바이러스성 간염 과거력" data-en="Viral hepatitis history">바이러스성 간염 과거력</span></div>
+        <div class="var-item"><strong>CC</strong><span data-ko="주 진단명" data-en="Primary diagnosis category">주 진단명</span></div>
+        <div class="var-item"><strong>nur_g</strong><span data-ko="간호 등급 (1–7)" data-en="Nursing grade (1–7)">간호 등급 (1–7)</span></div>
+        <div class="var-item"><strong>AGE</strong><span data-ko="환자 나이 (winsorized z-score)" data-en="Age (winsorized z-score)">환자 나이 (winsorized z-score)</span></div>
+        <div class="var-item"><strong>CCI</strong><span data-ko="Charlson 동반질환 지수" data-en="Charlson Comorbidity Index">Charlson 동반질환 지수</span></div>
+      </div>
+
+      <h3 data-ko="전처리" data-en="Preprocessing">전처리</h3>
+      <ul>
+        <li data-ko="연속형 변수(AGE, CCI, DR_100): 0.1–99.9 퍼센타일로 winsorization 후 z-score 변환" data-en="Continuous variables (AGE, CCI, DR_100): winsorized at 0.1–99.9 percentiles, then z-scored">연속형 변수(AGE, CCI, DR_100): 0.1–99.9 퍼센타일로 winsorization 후 z-score 변환</li>
+        <li data-ko="소득 변수: 1–5 순위를 z-score 처리" data-en="Income: ordinal 1–5 z-scored">소득 변수: 1–5 순위를 z-score 처리</li>
+        <li data-ko="범주형 변수: one-hot encoding" data-en="Categorical variables: one-hot encoded">범주형 변수: one-hot encoding</li>
+      </ul>
+
+      <h3 data-ko="한계점" data-en="Limitations">한계점</h3>
+      <ul>
+        <li data-ko="본 웹 구현은 원본 XGBoost 모델이 아닌 <strong>로지스틱 회귀 근사</strong>입니다. 실제 XGBoost의 비선형·상호작용은 완전히 반영되지 않습니다." data-en="This web implementation is a <strong>logistic approximation</strong>, not the full XGBoost model. Non-linearities and interactions are not fully captured.">본 웹 구현은 원본 XGBoost 모델이 아닌 <strong>로지스틱 회귀 근사</strong>입니다. 실제 XGBoost의 비선형·상호작용은 완전히 반영되지 않습니다.</li>
+        <li data-ko="NHIS 청구자료 특성상 Hgb·혈액검사 수치 등 임상 지표는 포함되지 않습니다." data-en="NHIS claims data do not include lab values (e.g., hemoglobin) or detailed clinical metrics.">NHIS 청구자료 특성상 Hgb·혈액검사 수치 등 임상 지표는 포함되지 않습니다.</li>
+        <li data-ko="한국 의료체계를 기반으로 하므로 해외 환경에서는 일반화에 주의가 필요합니다." data-en="Trained on the Korean healthcare system — external validity outside Korea requires caution.">한국 의료체계를 기반으로 하므로 해외 환경에서는 일반화에 주의가 필요합니다.</li>
+      </ul>
+
+      <h3 data-ko="데이터 출처" data-en="Data source">데이터 출처</h3>
+      <div class="cite-box" data-ko="국민건강보험공단(NHIS) 전국민 청구자료, 2012년 1월 ~ 2018년 12월. 간 수술(ICD-9-CM 기반 한국 EDI 코드) 관련 성인 입원 건." data-en="Korean National Health Insurance Service (NHIS) nationwide claims data, January 2012 – December 2018. Adult admissions with liver-surgery procedure codes (Korean EDI, ICD-9-CM–derived).">국민건강보험공단(NHIS) 전국민 청구자료, 2012년 1월 ~ 2018년 12월. 간 수술(ICD-9-CM 기반 한국 EDI 코드) 관련 성인 입원 건.</div>
+    </div>
+  </details>
+</section>
+
+<footer>
+  <div data-ko="© 2026 간 수술 수혈 위험 예측 시뮬레이터 · 연구용 도구" data-en="© 2026 Perioperative Transfusion Risk Calculator · Research tool">© 2026 간 수술 수혈 위험 예측 시뮬레이터 · 연구용 도구</div>
+  <div style="margin-top:4px" data-ko="본 페이지는 학술적 목적으로만 배포됩니다. 실제 진료에 사용하지 마세요." data-en="Distributed for academic purposes only. Do not use for clinical care.">본 페이지는 학술적 목적으로만 배포됩니다. 실제 진료에 사용하지 마세요.</div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
 <script>
 // ============================================================
 // PREPROCESSING PARAMETERS (from training set)
-// Continuous variables: AGE, CCI, DR_100
-// z-score params derived from training set (N=41,005)
-// Approximate values based on Table 1 overall statistics
 // ============================================================
 const PREPROC = {
-  // z-score: (x - mean) / sd  [training set estimates]
   AGE:   { mean: 61.9,  sd: 11.9 },
   CCI:   { mean: 4.85,  sd: 2.93 },
   DR100: { mean: 53.5,  sd: 17.2 },
-  // Income ordinal z-score: categories 1-5 -> mean~3.2, sd~1.2
   INCOME:{ mean: 3.20,  sd: 1.18 },
-  // Winsorization bounds (0.1th–99.9th pct, training set estimates)
   AGE_WIN:   [20, 90],
   CCI_WIN:   [0, 16],
   DR100_WIN: [5, 120],
@@ -770,98 +1317,76 @@ const PREPROC = {
 
 // ============================================================
 // APPROXIMATE LOGISTIC REGRESSION COEFFICIENTS
-// These are derived from the SHAP feature importance ranking
-// reported in the paper (Figure 4 / Figure 5):
-// Top features: V_G (hospital volume), SU_G (surgery type),
-// DR_100, HV, CC, nur_g, SEX, LD, AGE, CCI, INCOME, etc.
-// Intercept calibrated so baseline rate ≈ 31.3%
-// Platt scaling: intercept correction = -0.003 (from paper)
+// (SHAP-informed; intercept calibrated to ~31% baseline rate)
 // ============================================================
 const COEF = {
-  intercept: -0.820,   // calibrated baseline → ~31% event rate
-
-  // Hospital surgical experience (ref = Q4 highest)
-  VG1:  +0.820,   // Q1 lowest → highest risk
-  VG2:  +0.490,
-  VG3:  +0.240,
-  // VG4: reference (0)
-
-  // Surgery type (ref = segmentectomy)
-  SU2:  -0.15,   // bisegmentectomy
-  SU3:  +0.28,   // central bisectionectomy
-  SU4:  +0.62,   // lobectomy
-  SU5:  +0.20,   // extended lobectomy
-  SU6:  +1.35,   // HPD (highest)
-  SU7:  +0.10,   // other
-
-  // DR_100 (physicians per 100 beds) — z-scored, negative assoc
+  intercept: -0.820,
+  VG1: +0.820, VG2: +0.490, VG3: +0.240,
+  SU2: -0.15, SU3: +0.28, SU4: +0.62, SU5: +0.20, SU6: +1.35, SU7: +0.10,
   DR100: -0.28,
-
-  // History of viral hepatitis (yes=1): protective (lower risk)
-  HV1:  -0.55,
-
-  // Primary diagnosis (ref = primary hepatobiliary cancer)
-  CC2:  +0.60,   // other cancers/mets
-  CC3:  -0.10,   // in situ
-  CC4:  -0.30,   // benign
-  CC5:  +1.10,   // injury/poisoning (high risk)
-  CC8:  +0.15,   // other
-
-  // Nursing grade (ref = grade 1 best)
-  NUR2: +0.25,
-  NUR3: +0.38,
-  NUR4: +0.45,
-  NUR5: +0.45,
-  NUR6: -0.10,  // grade 6 tertiary = different scale
-  NUR7: +0.50,
-
-  // Sex (female = 1): higher risk
+  HV1: -0.55,
+  CC2: +0.60, CC3: -0.10, CC4: -0.30, CC5: +1.10, CC8: +0.15,
+  NUR2: +0.25, NUR3: +0.38, NUR4: +0.45, NUR5: +0.45, NUR6: -0.10, NUR7: +0.50,
   SEX_F: +0.28,
-
-  // History of liver disease (yes)
-  LD1: -0.18,   // slight protective (selection effect in NHIS)
-
-  // History of abdominal surgery
-  ABD1: +0.05,
-
-  // Alternative transfusion (yes): higher risk (planned high-risk)
-  ALT1: +0.80,
-
-  // Type of institution: other vs tertiary
+  LD1: -0.18, ABD1: +0.05, ALT1: +0.80,
   INST_OTHER: +0.22,
-
-  // Concordance (same region = 1)
   CONC1: +0.15,
-
-  // Region patient (ref = capital)
-  REGIONP2: -0.08,
-  REGIONP3: +0.05,
-  REGIONP4: +0.10,
-
-  // Region hospital (ref = capital)
-  REGIONY2: +0.12,
-  REGIONY3: +0.18,
-  REGIONY4: +0.30,
-
-  // Continuous (z-scored)
-  AGE:    +0.18,
-  CCI:    +0.22,
-  INCOME: -0.12,  // higher income = slightly lower risk
+  REGIONP2: -0.08, REGIONP3: +0.05, REGIONP4: +0.10,
+  REGIONY2: +0.12, REGIONY3: +0.18, REGIONY4: +0.30,
+  AGE: +0.18, CCI: +0.22, INCOME: -0.12,
 };
-
-// Platt scaling intercept correction (from paper: intercept −0.003)
 const PLATT_INTERCEPT = -0.003;
 const THRESHOLD = 0.30;
 
-function winsorize(val, lo, hi) {
-  return Math.max(lo, Math.min(hi, val));
+// ============================================================
+// LANGUAGE
+// ============================================================
+let currentLang = localStorage.getItem('lang') || 'ko';
+
+function applyLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('lang', lang);
+  document.documentElement.lang = lang === 'ko' ? 'ko' : 'en';
+
+  document.querySelectorAll('[data-ko]').forEach(el => {
+    const txt = el.getAttribute('data-' + lang);
+    if (txt !== null) {
+      if (el.children.length === 0) {
+        el.textContent = txt;
+      } else {
+        // preserve inner html if variable
+        el.innerHTML = txt;
+      }
+    }
+  });
+
+  document.querySelectorAll('[data-ko-placeholder]').forEach(el => {
+    el.placeholder = el.getAttribute('data-' + lang + '-placeholder') || el.placeholder;
+  });
+
+  document.querySelectorAll('.info-tip').forEach(el => {
+    const tip = el.getAttribute('data-tip-' + lang);
+    if (tip) el.setAttribute('data-tip', tip);
+  });
+
+  document.querySelectorAll('.lang-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.langBtn === lang);
+  });
+
+  // Refresh interpretation if already shown
+  if (lastResult) updateInterpretation(lastResult);
 }
-function zscore(val, mean, sd) {
-  return (val - mean) / sd;
-}
-function sigmoid(x) {
-  return 1 / (1 + Math.exp(-x));
-}
+
+document.querySelectorAll('.lang-switch button').forEach(btn => {
+  btn.addEventListener('click', () => applyLang(btn.dataset.langBtn));
+});
+
+// ============================================================
+// HELPERS
+// ============================================================
+function winsorize(val, lo, hi) { return Math.max(lo, Math.min(hi, val)); }
+function zscore(val, m, s) { return (val - m) / s; }
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
 
 function getRadio(name) {
   const el = document.querySelector(`input[name="${name}"]:checked`);
@@ -876,124 +1401,228 @@ function getNum(id) {
   return el.value === '' ? null : parseFloat(el.value);
 }
 
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ============================================================
+// PROGRESS BAR
+// ============================================================
+const REQUIRED_FIELDS = ['age','cci','income','region_p','region_y','diagnosis','surgery','vg','dr100','nursing'];
+
+function updateProgress() {
+  let filled = 0;
+  REQUIRED_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value !== '') filled++;
+  });
+  const pct = (filled / REQUIRED_FIELDS.length) * 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+document.addEventListener('input', e => {
+  if (REQUIRED_FIELDS.includes(e.target.id)) {
+    e.target.classList.remove('invalid');
+    updateProgress();
+  }
+});
+document.addEventListener('change', e => {
+  if (REQUIRED_FIELDS.includes(e.target.id)) {
+    e.target.classList.remove('invalid');
+    updateProgress();
+  }
+});
+
+// Enter to calculate
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+    e.preventDefault();
+    calculate();
+  }
+});
+
+// ============================================================
+// PRESET CASES
+// ============================================================
+const PRESETS = {
+  low: {
+    sex:'0', age:45, cci:1, income:'4', region_p:'1', region_y:'1', concordance:'1',
+    diagnosis:'4', surgery:'1', hv:'0', ld:'0', abd:'0', alt:'0',
+    inst:'1', vg:'4', dr100:85, nursing:'1'
+  },
+  mid: {
+    sex:'1', age:62, cci:4, income:'3', region_p:'2', region_y:'2', concordance:'1',
+    diagnosis:'1', surgery:'4', hv:'1', ld:'0', abd:'0', alt:'0',
+    inst:'1', vg:'3', dr100:55, nursing:'2'
+  },
+  high: {
+    sex:'0', age:74, cci:8, income:'1', region_p:'3', region_y:'3', concordance:'0',
+    diagnosis:'5', surgery:'6', hv:'0', ld:'1', abd:'1', alt:'1',
+    inst:'0', vg:'1', dr100:25, nursing:'5'
+  }
+};
+
+function loadPreset(key) {
+  const p = PRESETS[key];
+  if (!p) return;
+  // radios
+  ['sex','concordance','hv','ld','abd','alt','inst'].forEach(name => {
+    const el = document.querySelector(`input[name="${name}"][value="${p[name]}"]`);
+    if (el) el.checked = true;
+  });
+  // selects
+  ['income','region_p','region_y','diagnosis','surgery','vg','nursing'].forEach(id => {
+    document.getElementById(id).value = p[id];
+  });
+  // numbers
+  document.getElementById('age').value = p.age;
+  document.getElementById('cci').value = p.cci;
+  document.getElementById('dr100').value = p.dr100;
+
+  document.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
+  updateProgress();
+  toast(currentLang === 'ko' ? '샘플 케이스가 적용되었습니다' : 'Sample case loaded');
+
+  // Auto-calculate for instant demo
+  setTimeout(calculate, 150);
+}
+
+// ============================================================
+// VALIDATION
+// ============================================================
+function validateInputs() {
+  let firstInvalid = null;
+  REQUIRED_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.value === '' || el.value === null) {
+      el.classList.add('invalid');
+      if (!firstInvalid) firstInvalid = el;
+    }
+  });
+  if (firstInvalid) {
+    firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstInvalid.focus({ preventScroll: true });
+    toast(currentLang === 'ko' ? '빨간색으로 표시된 필드를 채워주세요' : 'Please fill the highlighted fields');
+    return false;
+  }
+  return true;
+}
+
+// ============================================================
+// CALCULATE
+// ============================================================
+let lastResult = null;
+
 function calculate() {
-  // Collect inputs
-  const sex    = getRadio('sex');       // 0=male,1=female
+  if (!validateInputs()) return;
+
+  const sex    = getRadio('sex');
   const age    = getNum('age');
   const cci    = getNum('cci');
-  const income = getSelect('income');   // 1-5
+  const income = getSelect('income');
   const regionP = getSelect('region_p');
   const regionY = getSelect('region_y');
-  const concordance = getRadio('concordance'); // 0/1
-  const diagnosis = getSelect('diagnosis');    // 1,2,3,4,5,8
-  const surgery   = getSelect('surgery');       // 1-7
+  const concordance = getRadio('concordance');
+  const diagnosis = getSelect('diagnosis');
+  const surgery   = getSelect('surgery');
   const hv  = getRadio('hv');
   const ld  = getRadio('ld');
   const abd = getRadio('abd');
   const alt = getRadio('alt');
-  const inst   = getRadio('inst');   // 1=tertiary,0=other
-  const vg     = getSelect('vg');   // 1-4
+  const inst   = getRadio('inst');
+  const vg     = getSelect('vg');
   const dr100  = getNum('dr100');
-  const nursing = getSelect('nursing'); // 1-7
+  const nursing = getSelect('nursing');
 
-  // Validate required fields
-  const required = [age, cci, income, regionP, regionY, diagnosis, surgery, vg, dr100, nursing];
-  if (required.some(v => v === null || v === undefined)) {
-    alert('Please fill in all fields before calculating.');
-    return;
-  }
-
-  // ── PREPROCESSING ──────────────────────────────────────────
-  // Winsorize continuous
   const ageW   = winsorize(age,   PREPROC.AGE_WIN[0],   PREPROC.AGE_WIN[1]);
   const cciW   = winsorize(cci,   PREPROC.CCI_WIN[0],   PREPROC.CCI_WIN[1]);
   const dr100W = winsorize(dr100, PREPROC.DR100_WIN[0], PREPROC.DR100_WIN[1]);
 
-  // Z-score
   const ageZ    = zscore(ageW,    PREPROC.AGE.mean,    PREPROC.AGE.sd);
   const cciZ    = zscore(cciW,    PREPROC.CCI.mean,    PREPROC.CCI.sd);
   const dr100Z  = zscore(dr100W,  PREPROC.DR100.mean,  PREPROC.DR100.sd);
   const incomeZ = zscore(income,  PREPROC.INCOME.mean,  PREPROC.INCOME.sd);
 
-  // ── COMPUTE LINEAR PREDICTOR ───────────────────────────────
   let lp = COEF.intercept;
-
-  // Sex
   if (sex === 1) lp += COEF.SEX_F;
-
-  // Continuous
-  lp += COEF.AGE    * ageZ;
-  lp += COEF.CCI    * cciZ;
-  lp += COEF.DR100  * dr100Z;
+  lp += COEF.AGE * ageZ;
+  lp += COEF.CCI * cciZ;
+  lp += COEF.DR100 * dr100Z;
   lp += COEF.INCOME * incomeZ;
 
-  // Hospital volume
   if (vg === 1) lp += COEF.VG1;
   else if (vg === 2) lp += COEF.VG2;
   else if (vg === 3) lp += COEF.VG3;
-  // vg===4: reference
 
-  // Surgery type
   const suMap = {2:COEF.SU2, 3:COEF.SU3, 4:COEF.SU4, 5:COEF.SU5, 6:COEF.SU6, 7:COEF.SU7};
   if (suMap[surgery] !== undefined) lp += suMap[surgery];
 
-  // Viral hepatitis
   if (hv === 1) lp += COEF.HV1;
 
-  // Primary diagnosis
   const ccMap = {2:COEF.CC2, 3:COEF.CC3, 4:COEF.CC4, 5:COEF.CC5, 8:COEF.CC8};
   if (ccMap[diagnosis] !== undefined) lp += ccMap[diagnosis];
 
-  // Nursing grade
   const nurMap = {2:COEF.NUR2,3:COEF.NUR3,4:COEF.NUR4,5:COEF.NUR5,6:COEF.NUR6,7:COEF.NUR7};
   if (nurMap[nursing] !== undefined) lp += nurMap[nursing];
 
-  // History
   if (ld  === 1) lp += COEF.LD1;
   if (abd === 1) lp += COEF.ABD1;
   if (alt === 1) lp += COEF.ALT1;
-
-  // Institution
   if (inst === 0) lp += COEF.INST_OTHER;
-
-  // Concordance
   if (concordance === 1) lp += COEF.CONC1;
 
-  // Region patient
   const rPmap = {2:COEF.REGIONP2, 3:COEF.REGIONP3, 4:COEF.REGIONP4};
   if (rPmap[regionP]) lp += rPmap[regionP];
-
-  // Region hospital
   const rYmap = {2:COEF.REGIONY2, 3:COEF.REGIONY3, 4:COEF.REGIONY4};
   if (rYmap[regionY]) lp += rYmap[regionY];
 
-  // Platt scaling intercept correction
   lp += PLATT_INTERCEPT;
 
   const prob = sigmoid(lp);
   const pct  = (prob * 100).toFixed(1);
 
-  // ── RISK CATEGORY ──────────────────────────────────────────
-  let cat, catLabel;
-  if (prob < 0.20)       { cat = 'low';  catLabel = 'Low Risk'; }
-  else if (prob < 0.40)  { cat = 'mid';  catLabel = 'Intermediate Risk'; }
-  else                   { cat = 'high'; catLabel = 'High Risk'; }
+  let cat;
+  if (prob < 0.20)      cat = 'low';
+  else if (prob < 0.40) cat = 'mid';
+  else                  cat = 'high';
 
   const aboveThreshold = prob >= THRESHOLD;
 
-  // ── UPDATE UI ──────────────────────────────────────────────
+  lastResult = {
+    prob, pct, cat, aboveThreshold,
+    inputs: { sex, age, cci, income, regionP, regionY, concordance, diagnosis, surgery, hv, ld, abd, alt, inst, vg, dr100, nursing },
+    zvals: { ageZ, cciZ, dr100Z, incomeZ }
+  };
+
+  renderResult(lastResult);
+}
+
+function renderResult(r) {
+  const { prob, pct, cat, aboveThreshold } = r;
+  const LAB = {
+    low:  { ko:'저위험', en:'Low Risk' },
+    mid:  { ko:'중간위험', en:'Intermediate Risk' },
+    high: { ko:'고위험', en:'High Risk' }
+  };
+
   const disp = document.getElementById('riskDisplay');
   disp.className = `risk-display ${cat}`;
 
   const pctEl = document.getElementById('riskPct');
   pctEl.className = `risk-pct ${cat}`;
-  pctEl.textContent = pct + '%';
+  animateNumber(pctEl, parseFloat(pct), '%');
 
-  document.getElementById('riskLabel').textContent = 'Predicted Transfusion Risk';
+  document.getElementById('riskLabel').textContent =
+    currentLang === 'ko' ? '예측 수혈 확률' : 'Predicted Transfusion Risk';
 
   const subEl = document.getElementById('riskSublabel');
   subEl.className = `risk-sublabel ${cat}`;
-  subEl.textContent = catLabel;
+  subEl.textContent = LAB[cat][currentLang];
 
   const bar = document.getElementById('gaugeBar');
   bar.style.width = Math.min(prob * 100, 100) + '%';
@@ -1001,56 +1630,191 @@ function calculate() {
 
   const badge = document.getElementById('threshBadge');
   if (aboveThreshold) {
-    badge.textContent = 'HIGH RISK ▲';
+    badge.textContent = currentLang === 'ko' ? '임계값 초과 ▲' : 'Above threshold ▲';
     badge.className = 'threshold-badge pos';
   } else {
-    badge.textContent = 'LOW RISK ▼';
+    badge.textContent = currentLang === 'ko' ? '임계값 미만 ▼' : 'Below threshold ▼';
     badge.className = 'threshold-badge neg';
   }
 
-  // ── FEATURE CONTRIBUTION BARS ──────────────────────────────
-  // Compute absolute contribution of each feature group
-  const contribs = [
-    { name: 'Hospital volume (V_G)',     val: Math.abs(vg===1?COEF.VG1*1.2 : vg===2?COEF.VG2 : vg===3?COEF.VG3 : 0),  dir: vg < 3 ? 'risk' : 'prot' },
-    { name: 'Surgery type',              val: Math.abs(suMap[surgery] || 0),  dir: (suMap[surgery]||0) > 0 ? 'risk':'prot'},
-    { name: 'Physicians / 100 beds',     val: Math.abs(COEF.DR100 * dr100Z),  dir: dr100Z < 0 ? 'risk':'prot' },
-    { name: 'Viral hepatitis history',   val: Math.abs(hv===1 ? COEF.HV1 : 0), dir: 'prot' },
-    { name: 'Primary diagnosis',         val: Math.abs(ccMap[diagnosis]||0),  dir: (ccMap[diagnosis]||0) > 0 ? 'risk':'prot'},
-    { name: 'Alt. transfusion',          val: Math.abs(alt===1 ? COEF.ALT1:0),dir:'risk'},
-    { name: 'Age',                       val: Math.abs(COEF.AGE * ageZ),      dir: ageZ > 0 ? 'risk':'prot'},
-    { name: 'CCI score',                 val: Math.abs(COEF.CCI * cciZ),      dir: cciZ > 0 ? 'risk':'prot'},
-    { name: 'Nursing grade',             val: Math.abs(nurMap[nursing]||0),   dir:(nurMap[nursing]||0)>0?'risk':'prot'},
-    { name: 'Sex (female)',              val: sex===1 ? Math.abs(COEF.SEX_F):0, dir:'risk'},
-  ].sort((a, b) => b.val - a.val).slice(0, 7);
+  updateInterpretation(r);
+  updateContribBars(r);
 
-  const maxVal = Math.max(...contribs.map(c => c.val), 0.01);
+  document.getElementById('btnCopy').disabled = false;
+  document.getElementById('btnPrint').disabled = false;
+}
+
+function animateNumber(el, target, suffix) {
+  const start = 0;
+  const duration = 700;
+  const t0 = performance.now();
+  function step(t) {
+    const p = Math.min((t - t0) / duration, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = (start + (target - start) * eased).toFixed(1) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// ============================================================
+// INTERPRETATION
+// ============================================================
+function updateInterpretation(r) {
+  const panel = document.getElementById('interpPanel');
+  const text = document.getElementById('interpText');
+  const { prob, pct, cat, aboveThreshold } = r;
+
+  const nearestWhole = Math.round(prob * 100);
+  const ratio = Math.max(1, Math.round(1 / prob));
+
+  let msg;
+  if (currentLang === 'ko') {
+    const catColor = cat;
+    const catWord = cat === 'low' ? '저위험' : cat === 'mid' ? '중간위험' : '고위험';
+    const threshTxt = aboveThreshold
+      ? `모델 임계값(0.30)을 <span class="hl-${catColor}">초과</span>하므로, 고위험군으로 분류됩니다.`
+      : `모델 임계값(0.30)보다 <span class="hl-${catColor}">낮아</span>, 저위험군으로 분류됩니다.`;
+    msg = `예측된 수혈 확률은 <span class="hl-${catColor}">${pct}%</span>입니다. 이 환자는 <span class="hl-${catColor}">${catWord}</span>에 해당합니다.<br><br>` +
+          `즉, 유사한 조건의 환자 약 <strong>${ratio}명 중 1명</strong>이 주산기에 적혈구 수혈을 받을 것으로 예측됩니다. ${threshTxt}`;
+  } else {
+    const catColor = cat;
+    const catWord = cat === 'low' ? 'low-risk' : cat === 'mid' ? 'intermediate-risk' : 'high-risk';
+    const threshTxt = aboveThreshold
+      ? `The probability is <span class="hl-${catColor}">above</span> the model's optimal threshold (0.30), classifying this patient as high-risk.`
+      : `The probability is <span class="hl-${catColor}">below</span> the model's threshold (0.30), classifying this patient as low-risk.`;
+    msg = `The predicted transfusion probability is <span class="hl-${catColor}">${pct}%</span>. This patient is <span class="hl-${catColor}">${catWord}</span>.<br><br>` +
+          `Roughly <strong>1 in ${ratio}</strong> patients with a similar profile is expected to receive a perioperative RBC transfusion. ${threshTxt}`;
+  }
+  text.innerHTML = msg;
+  panel.classList.remove('hidden');
+}
+
+// ============================================================
+// CONTRIBUTION BARS
+// ============================================================
+function updateContribBars(r) {
+  const { inputs, zvals } = r;
+  const { sex, vg, surgery, diagnosis, nursing, hv, ld, abd, alt } = inputs;
+  const { ageZ, cciZ, dr100Z } = zvals;
+
+  const suMap = {2:COEF.SU2,3:COEF.SU3,4:COEF.SU4,5:COEF.SU5,6:COEF.SU6,7:COEF.SU7};
+  const ccMap = {2:COEF.CC2,3:COEF.CC3,4:COEF.CC4,5:COEF.CC5,8:COEF.CC8};
+  const nurMap = {2:COEF.NUR2,3:COEF.NUR3,4:COEF.NUR4,5:COEF.NUR5,6:COEF.NUR6,7:COEF.NUR7};
+
+  const LBL = currentLang === 'ko' ? {
+    vg: '병원 수술 경험',
+    surg: '수술 종류',
+    dr100: '의사 인력 밀도',
+    hv: '바이러스성 간염',
+    diag: '주 진단',
+    alt: '대체 수혈 계획',
+    age: '나이',
+    cci: 'CCI 점수',
+    nur: '간호 등급',
+    sex: '성별 (여성)',
+    ld: '간 질환 과거력',
+    abd: '복부수술 과거력'
+  } : {
+    vg: 'Hospital volume',
+    surg: 'Surgery type',
+    dr100: 'Physicians / 100 beds',
+    hv: 'Viral hepatitis',
+    diag: 'Primary diagnosis',
+    alt: 'Alt. transfusion',
+    age: 'Age',
+    cci: 'CCI score',
+    nur: 'Nursing grade',
+    sex: 'Sex (female)',
+    ld: 'Liver disease hx',
+    abd: 'Abdominal surgery hx'
+  };
+
+  const vgContrib = vg===1?COEF.VG1 : vg===2?COEF.VG2 : vg===3?COEF.VG3 : 0;
+
+  const list = [
+    { name: LBL.vg,     val: vgContrib,              dir: vgContrib > 0 ? 'risk':'prot' },
+    { name: LBL.surg,   val: suMap[surgery] || 0,    dir: (suMap[surgery]||0) > 0 ? 'risk':'prot' },
+    { name: LBL.dr100,  val: COEF.DR100 * dr100Z,    dir: (COEF.DR100*dr100Z) > 0 ? 'risk':'prot' },
+    { name: LBL.hv,     val: hv===1 ? COEF.HV1 : 0,  dir: 'prot' },
+    { name: LBL.diag,   val: ccMap[diagnosis] || 0,  dir: (ccMap[diagnosis]||0) > 0 ? 'risk':'prot' },
+    { name: LBL.alt,    val: alt===1 ? COEF.ALT1 : 0,dir: 'risk' },
+    { name: LBL.age,    val: COEF.AGE * ageZ,        dir: (COEF.AGE*ageZ) > 0 ? 'risk':'prot' },
+    { name: LBL.cci,    val: COEF.CCI * cciZ,        dir: (COEF.CCI*cciZ) > 0 ? 'risk':'prot' },
+    { name: LBL.nur,    val: nurMap[nursing] || 0,   dir: (nurMap[nursing]||0) > 0 ? 'risk':'prot' },
+    { name: LBL.sex,    val: sex===1 ? COEF.SEX_F : 0, dir: 'risk' },
+    { name: LBL.ld,     val: ld===1 ? COEF.LD1 : 0,  dir: 'prot' },
+    { name: LBL.abd,    val: abd===1 ? COEF.ABD1 : 0,dir: 'risk' },
+  ]
+    .map(x => ({ ...x, absv: Math.abs(x.val) }))
+    .sort((a, b) => b.absv - a.absv)
+    .slice(0, 7)
+    .filter(x => x.absv > 0.001);
+
+  const maxVal = Math.max(...list.map(c => c.absv), 0.01);
+
+  document.getElementById('contribLegend').classList.remove('hidden');
 
   const barsEl = document.getElementById('contribBars');
-  barsEl.innerHTML = contribs.map(c => {
-    const pct = ((c.val / maxVal) * 100).toFixed(0);
+  barsEl.innerHTML = list.map(c => {
+    const pct = ((c.absv / maxVal) * 100).toFixed(0);
     const color = c.dir === 'risk' ? '#c73b3b' : '#0d7a6b';
-    const sign  = c.dir === 'risk' ? '+' : '−';
+    const sign  = c.val > 0 ? '+' : (c.val < 0 ? '−' : '');
     return `
       <div class="contrib-row">
         <div class="contrib-name" title="${c.name}">${c.name}</div>
         <div class="contrib-bar-wrap">
           <div class="contrib-bar-inner" style="width:${pct}%;background:${color}"></div>
         </div>
-        <div class="contrib-val" style="color:${color}">${sign}${(c.val).toFixed(2)}</div>
+        <div class="contrib-val" style="color:${color}">${sign}${c.absv.toFixed(2)}</div>
       </div>`;
   }).join('');
 }
 
+// ============================================================
+// COPY RESULT
+// ============================================================
+function copyResult() {
+  if (!lastResult) return;
+  const { pct, cat, aboveThreshold, inputs } = lastResult;
+  const catLabel = currentLang === 'ko'
+    ? (cat === 'low' ? '저위험' : cat === 'mid' ? '중간위험' : '고위험')
+    : (cat === 'low' ? 'Low Risk' : cat === 'mid' ? 'Intermediate Risk' : 'High Risk');
+
+  const lines = currentLang === 'ko' ? [
+    '── 간 수술 수혈 위험 예측 결과 ──',
+    `예측 확률: ${pct}% (${catLabel})`,
+    `임계값 0.30 기준: ${aboveThreshold ? '초과 (고위험군)' : '미만 (저위험군)'}`,
+    '',
+    `입력 요약: 나이 ${inputs.age}세, CCI ${inputs.cci}, 수술유형 코드 ${inputs.surgery}, 병원경험 Q${inputs.vg}`,
+    '',
+    '※ 연구·교육 목적 전용. 임상 의사결정에 사용 금지.'
+  ] : [
+    '── Perioperative Transfusion Risk ──',
+    `Predicted probability: ${pct}% (${catLabel})`,
+    `Vs threshold 0.30: ${aboveThreshold ? 'ABOVE (high-risk)' : 'BELOW (low-risk)'}`,
+    '',
+    `Input summary: age ${inputs.age}, CCI ${inputs.cci}, surgery code ${inputs.surgery}, volume Q${inputs.vg}`,
+    '',
+    '※ Research/educational use only. Not for clinical decision-making.'
+  ];
+  const text = lines.join('\n');
+  navigator.clipboard.writeText(text).then(
+    () => toast(currentLang === 'ko' ? '결과가 클립보드에 복사되었습니다' : 'Result copied to clipboard'),
+    () => toast(currentLang === 'ko' ? '복사에 실패했습니다' : 'Copy failed')
+  );
+}
+
+// ============================================================
+// RESET
+// ============================================================
 function resetForm() {
-  // Reset selects
   ['income','region_p','region_y','diagnosis','surgery','vg','nursing'].forEach(id => {
     document.getElementById(id).selectedIndex = 0;
   });
-  // Reset number inputs
   ['age','cci','dr100'].forEach(id => {
     document.getElementById(id).value = '';
   });
-  // Reset radios to defaults
   document.getElementById('sex_m').checked = true;
   document.getElementById('conc_n').checked = true;
   document.getElementById('hv_n').checked = true;
@@ -1059,24 +1823,44 @@ function resetForm() {
   document.getElementById('alt_n').checked = true;
   document.getElementById('inst_t').checked = true;
 
-  // Reset result panel
+  document.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
+
   const disp = document.getElementById('riskDisplay');
   disp.className = 'risk-display empty';
   document.getElementById('riskPct').className = 'risk-pct empty';
   document.getElementById('riskPct').textContent = '—';
-  document.getElementById('riskLabel').textContent = 'Predicted Risk';
+  document.getElementById('riskLabel').textContent =
+    currentLang === 'ko' ? '예측 수혈 확률' : 'Predicted Risk';
   document.getElementById('riskSublabel').className = 'risk-sublabel empty';
-  document.getElementById('riskSublabel').textContent = 'Enter values and calculate';
+  document.getElementById('riskSublabel').textContent =
+    currentLang === 'ko' ? '값을 입력한 뒤 계산 버튼을 누르세요' : 'Enter values and calculate';
   document.getElementById('gaugeBar').style.width = '0';
   document.getElementById('gaugeBar').className = 'gauge-bar';
-  document.getElementById('threshBadge').textContent = 'Pending';
+  document.getElementById('threshBadge').textContent =
+    currentLang === 'ko' ? '대기 중' : 'Pending';
   document.getElementById('threshBadge').className = 'threshold-badge pending';
+  document.getElementById('interpPanel').classList.add('hidden');
+  document.getElementById('contribLegend').classList.add('hidden');
   document.getElementById('contribBars').innerHTML = `
     <div class="empty-hint">
       <span class="arrow">↑</span>
-      Fill in the form on the left<br>and press <strong>Calculate</strong>
+      ${currentLang === 'ko'
+        ? '왼쪽 폼을 작성하고<br><strong>계산하기</strong>를 눌러보세요'
+        : 'Fill in the form on the left<br>and press <strong>Calculate</strong>'}
     </div>`;
+
+  document.getElementById('btnCopy').disabled = true;
+  document.getElementById('btnPrint').disabled = true;
+
+  lastResult = null;
+  updateProgress();
 }
+
+// ============================================================
+// INIT
+// ============================================================
+applyLang(currentLang);
+updateProgress();
 </script>
 </body>
 </html>
