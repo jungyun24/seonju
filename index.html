@@ -1341,11 +1341,11 @@ const THRESHOLD = 0.30;
 // ============================================================
 // LANGUAGE
 // ============================================================
-let currentLang = localStorage.getItem('lang') || 'en';
+let currentLang = localStorage.getItem('lang_v2') || 'en';
 
 function applyLang(lang) {
   currentLang = lang;
-  localStorage.setItem('lang', lang);
+  localStorage.setItem('lang_v2', lang);
   document.documentElement.lang = lang === 'ko' ? 'ko' : 'en';
 
   document.querySelectorAll('[data-ko]').forEach(el => {
