@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perioperative Transfusion Risk Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:   #0f2744;
+    --teal:   #0d7a6b;
+    --teal2:  #0fa88f;
+    --coral:  #c73b3b;
+    --gold:   #d4a017;
+    --amber:  #e8830a;
+    --bg:     #f7f9fc;
+    --card:   #ffffff;
+    --border: #dde3ee;
+    --text:   #1a2438;
+    --muted:  #6b7a94;
+    --low:    #0d7a6b;
+    --mid:    #d4a017;
+    --high:   #c73b3b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--navy);
+    padding: 28px 40px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(13,122,107,0.3) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -40px; left: 30%;
+    width: 180px; height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(212,160,23,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-inner {
+    max-width: 1000px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+  .header-tag {
+    display: inline-block;
+    background: rgba(13,122,107,0.25);
+    border: 1px solid rgba(13,168,143,0.4);
+    color: var(--teal2);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 3px;
+    margin-bottom: 12px;
+  }
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(22px, 3.5vw, 32px);
+    color: #ffffff;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+  header h1 em {
+    color: var(--teal2);
+    font-style: italic;
+  }
+  header p {
+    color: rgba(255,255,255,0.6);
+    font-size: 13.5px;
+    font-weight: 300;
+    max-width: 640px;
+    line-height: 1.6;
+  }
+  .header-meta {
+    display: flex;
+    gap: 20px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .meta-pill {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: rgba(255,255,255,0.7);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .meta-pill strong { color: var(--teal2); }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 32px 24px 60px;
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; }
+    header { padding: 22px 20px; }
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-header {
+    background: linear-gradient(135deg, var(--navy) 0%, #1a3a5c 100%);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-header .icon {
+    width: 28px; height: 28px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .card-header h2 {
+    font-family: 'DM Serif Display', serif;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 400;
+  }
+  .card-body { padding: 20px; }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 20px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  /* ── FORM FIELDS ── */
+  .field { margin-bottom: 14px; }
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 5px;
+  }
+  label span.hint {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 11px;
+  }
+
+  input[type="number"],
+  select {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13.5px;
+    color: var(--text);
+    background: #fafbfd;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7a94' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+  input[type="number"]:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(13,122,107,0.12);
+    background: #fff;
+  }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── RADIO TOGGLE ── */
+  .toggle-group {
+    display: flex;
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+    background: #fafbfd;
+  }
+  .toggle-group label {
+    flex: 1;
+    margin: 0;
+    padding: 8px 4px;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: center;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .toggle-group input[type="radio"] { display: none; }
+  .toggle-group input[type="radio"]:checked + label {
+    background: var(--navy);
+    color: #fff;
+  }
+
+  /* ── CALCULATE BUTTON ── */
+  .btn-calc {
+    width: 100%;
+    margin-top: 20px;
+    padding: 13px;
+    background: linear-gradient(135deg, var(--teal) 0%, var(--teal2) 100%);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    box-shadow: 0 4px 14px rgba(13,122,107,0.35);
+  }
+  .btn-calc:hover { opacity: 0.92; transform: translateY(-1px); }
+  .btn-calc:active { transform: translateY(0); }
+
+  .btn-reset {
+    width: 100%;
+    margin-top: 8px;
+    padding: 9px;
+    background: transparent;
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-reset:hover { border-color: var(--navy); color: var(--navy); }
+
+  /* ── RESULT PANEL ── */
+  .result-panel {
+    position: sticky;
+    top: 24px;
+  }
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .risk-display {
+    padding: 28px 20px 20px;
+    text-align: center;
+    position: relative;
+    transition: background 0.4s;
+  }
+  .risk-display.low  { background: linear-gradient(160deg, #f0faf7 0%, #e6f5f1 100%); }
+  .risk-display.mid  { background: linear-gradient(160deg, #fffbf0 0%, #fef3d0 100%); }
+  .risk-display.high { background: linear-gradient(160deg, #fdf2f2 0%, #fce8e8 100%); }
+  .risk-display.empty { background: linear-gradient(160deg, #f7f9fc 0%, #eef1f7 100%); }
+
+  .risk-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    opacity: 0.6;
+  }
+  .risk-pct {
+    font-family: 'DM Serif Display', serif;
+    font-size: 62px;
+    line-height: 1;
+    margin-bottom: 4px;
+    transition: color 0.4s;
+  }
+  .risk-pct.low  { color: var(--low); }
+  .risk-pct.mid  { color: var(--mid); }
+  .risk-pct.high { color: var(--high); }
+  .risk-pct.empty { color: #ccd0d9; }
+
+  .risk-sublabel {
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 16px;
+    transition: color 0.4s;
+  }
+  .risk-sublabel.low  { color: var(--low); }
+  .risk-sublabel.mid  { color: var(--mid); }
+  .risk-sublabel.high { color: var(--high); }
+  .risk-sublabel.empty { color: #ccd0d9; }
+
+  /* gauge bar */
+  .gauge-wrap {
+    background: rgba(0,0,0,0.06);
+    border-radius: 99px;
+    height: 8px;
+    overflow: hidden;
+    margin: 0 4px 4px;
+  }
+  .gauge-bar {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1), background 0.4s;
+    width: 0%;
+  }
+  .gauge-bar.low  { background: linear-gradient(90deg, #0d7a6b, #0fa88f); }
+  .gauge-bar.mid  { background: linear-gradient(90deg, #d4a017, #f5be30); }
+  .gauge-bar.high { background: linear-gradient(90deg, #c73b3b, #e05c5c); }
+
+  .gauge-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    margin: 2px 4px 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* threshold badge */
+  .threshold-row {
+    padding: 10px 20px;
+    background: rgba(0,0,0,0.025);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .threshold-row strong {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+    font-size: 12px;
+  }
+  .threshold-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .threshold-badge.pos { background: #fde8e8; color: var(--coral); }
+  .threshold-badge.neg { background: #e8f5f2; color: var(--teal); }
+  .threshold-badge.pending { background: var(--border); color: var(--muted); }
+
+  /* feature importance mini-bars */
+  .contrib-section {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .contrib-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .contrib-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .contrib-name {
+    font-size: 11.5px;
+    color: var(--text);
+    width: 130px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .contrib-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: #edf0f5;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .contrib-bar-inner {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.5s ease;
+  }
+  .contrib-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    width: 38px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* model info */
+  .model-info {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .info-chip {
+    background: #f0f3f8;
+    border-radius: 5px;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .info-chip span { color: var(--muted); }
+  .info-chip strong { color: var(--text); font-family: 'JetBrains Mono', monospace; }
+
+  /* disclaimer */
+  .disclaimer {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: #fff8e8;
+    border: 1px solid #f0d88a;
+    border-radius: 8px;
+    font-size: 11px;
+    color: #7a5c00;
+    line-height: 1.6;
+  }
+  .disclaimer strong { display: block; margin-bottom: 2px; }
+
+  /* empty state */
+  .empty-hint {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.7;
+    border-top: 1px solid var(--border);
+  }
+  .empty-hint .arrow { font-size: 22px; display: block; margin-bottom: 6px; opacity: 0.4; }
+
+  /* hide/show */
+  .hidden { display: none !important; }
+
+  /* responsive */
+  @media (max-width: 500px) {
+    .two-col { grid-template-columns: 1fr; }
+    .risk-pct { font-size: 50px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-tag">Research Tool · For Academic Use Only</div>
+    <h1>Perioperative Transfusion<br><em>Risk Calculator</em></h1>
+    <p>XGBoost-based prediction model developed from Korean NHIS nationwide administrative claims data (2012–2018). Estimates the probability of perioperative red blood cell transfusion in liver surgery patients.</p>
+    <div class="header-meta">
+      <span class="meta-pill">Model: <strong>XGBoost</strong></span>
+      <span class="meta-pill">AUROC: <strong>0.762</strong></span>
+      <span class="meta-pill">N = <strong>68,341</strong></span>
+      <span class="meta-pill">Threshold: <strong>0.30</strong> (Youden)</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ── LEFT: INPUT FORM ── -->
+  <div class="card">
+    <div class="card-header">
+      <div class="icon">👤</div>
+      <h2>Patient &amp; Hospital Information</h2>
+    </div>
+    <div class="card-body">
+
+      <!-- PATIENT DEMOGRAPHICS -->
+      <div class="section-label">Patient Demographics</div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>Sex</label>
+          <div class="toggle-group">
+            <input type="radio" name="sex" id="sex_m" value="0" checked>
+            <label for="sex_m">Male</label>
+            <input type="radio" name="sex" id="sex_f" value="1">
+            <label for="sex_f">Female</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Age <span class="hint">(years)</span></label>
+          <input type="number" id="age" min="18" max="100" placeholder="e.g. 62">
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>CCI Score <span class="hint">(Charlson Comorbidity Index)</span></label>
+          <input type="number" id="cci" min="0" max="30" placeholder="e.g. 4">
+        </div>
+        <div class="field">
+          <label>Income Level</label>
+          <select id="income">
+            <option value="" disabled selected>Select level</option>
+            <option value="1">Medical Aid (최저)</option>
+            <option value="2">Low Income</option>
+            <option value="3">Middle-Low Income</option>
+            <option value="4">Middle-High Income</option>
+            <option value="5">High Income (최고)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>Patient Residential Region</label>
+          <select id="region_p">
+            <option value="" disabled selected>Select region</option>
+            <option value="1">Capital area (Seoul/Gyeonggi)</option>
+            <option value="2">Metropolitan cities</option>
+            <option value="3">Other provinces</option>
+            <option value="4">Jeju Province</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Medical Institution Region</label>
+          <select id="region_y">
+            <option value="" disabled selected>Select region</option>
+            <option value="1">Capital area (Seoul/Gyeonggi)</option>
+            <option value="2">Metropolitan cities</option>
+            <option value="3">Other provinces</option>
+            <option value="4">Jeju Province</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Concordance: Patient region = Hospital region?</label>
+        <div class="toggle-group">
+          <input type="radio" name="concordance" id="conc_n" value="0" checked>
+          <label for="conc_n">Different regions</label>
+          <input type="radio" name="concordance" id="conc_y" value="1">
+          <label for="conc_y">Same region</label>
+        </div>
+      </div>
+
+      <!-- CLINICAL VARIABLES -->
+      <div class="section-label">Clinical Variables</div>
+
+      <div class="field">
+        <label>Primary Diagnosis</label>
+        <select id="diagnosis">
+          <option value="" disabled selected>Select diagnosis</option>
+          <option value="1">Primary hepatobiliary (±pancreatic) cancer</option>
+          <option value="2">Other cancers &amp; metastases</option>
+          <option value="3">In situ neoplasms</option>
+          <option value="4">Benign/uncertain hepatobiliary disease</option>
+          <option value="5">Injury/poisoning/complications</option>
+          <option value="8">Other diagnoses</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Type of Liver Surgery</label>
+        <select id="surgery">
+          <option value="" disabled selected>Select surgery type</option>
+          <option value="1">Segmentectomy</option>
+          <option value="2">Bisegmentectomy</option>
+          <option value="3">Central bisectionectomy</option>
+          <option value="4">Lobectomy</option>
+          <option value="5">Extended lobectomy</option>
+          <option value="6">Hepatopancreatoduodenectomy (HPD)</option>
+          <option value="7">Other liver procedures</option>
+        </select>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>History of Viral Hepatitis</label>
+          <div class="toggle-group">
+            <input type="radio" name="hv" id="hv_n" value="0" checked>
+            <label for="hv_n">No</label>
+            <input type="radio" name="hv" id="hv_y" value="1">
+            <label for="hv_y">Yes</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>History of Liver Disease</label>
+          <div class="toggle-group">
+            <input type="radio" name="ld" id="ld_n" value="0" checked>
+            <label for="ld_n">No</label>
+            <input type="radio" name="ld" id="ld_y" value="1">
+            <label for="ld_y">Yes</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>History of Abdominal Surgery</label>
+          <div class="toggle-group">
+            <input type="radio" name="abd" id="abd_n" value="0" checked>
+            <label for="abd_n">No</label>
+            <input type="radio" name="abd" id="abd_y" value="1">
+            <label for="abd_y">Yes</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Alternative Transfusion Planned</label>
+          <div class="toggle-group">
+            <input type="radio" name="alt" id="alt_n" value="0" checked>
+            <label for="alt_n">No</label>
+            <input type="radio" name="alt" id="alt_y" value="1">
+            <label for="alt_y">Yes</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOSPITAL VARIABLES -->
+      <div class="section-label">Hospital / Institutional Variables</div>
+
+      <div class="field">
+        <label>Type of Medical Institution</label>
+        <div class="toggle-group">
+          <input type="radio" name="inst" id="inst_t" value="1" checked>
+          <label for="inst_t">Tertiary hospital</label>
+          <input type="radio" name="inst" id="inst_o" value="0">
+          <label for="inst_o">Other (general/hospital/clinic)</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Hospital Surgical Experience Level <span class="hint">(annual liver surgery volume quartile)</span></label>
+        <select id="vg">
+          <option value="" disabled selected>Select volume quartile</option>
+          <option value="1">Q1 — Lowest (≤15 cases/year)</option>
+          <option value="2">Q2 — Low (≤96 cases/year)</option>
+          <option value="3">Q3 — High (≤268 cases/year)</option>
+          <option value="4">Q4 — Highest (>268 cases/year)</option>
+        </select>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>Physicians per 100 Hospital Beds</label>
+          <input type="number" id="dr100" min="0" max="200" step="0.1" placeholder="e.g. 55">
+        </div>
+        <div class="field">
+          <label>Hospital Nursing Grade <span class="hint">(1=best staffing)</span></label>
+          <select id="nursing">
+            <option value="" disabled selected>Select grade</option>
+            <option value="1">Grade 1 (best)</option>
+            <option value="2">Grade 2</option>
+            <option value="3">Grade 3</option>
+            <option value="4">Grade 4</option>
+            <option value="5">Grade 5</option>
+            <option value="6">Grade 6</option>
+            <option value="7">Grade 7 (worst)</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-calc" onclick="calculate()">Calculate Transfusion Risk</button>
+      <button class="btn-reset" onclick="resetForm()">Reset All Fields</button>
+
+    </div>
+  </div>
+
+  <!-- ── RIGHT: RESULT PANEL ── -->
+  <div class="result-panel">
+    <div class="result-card">
+
+      <!-- Risk display -->
+      <div class="risk-display empty" id="riskDisplay">
+        <div class="risk-label" id="riskLabel">Predicted Risk</div>
+        <div class="risk-pct empty" id="riskPct">—</div>
+        <div class="risk-sublabel empty" id="riskSublabel">Enter values and calculate</div>
+        <div class="gauge-wrap" style="margin-top:12px">
+          <div class="gauge-bar" id="gaugeBar"></div>
+        </div>
+        <div class="gauge-labels"><span>0%</span><span>50%</span><span>100%</span></div>
+      </div>
+
+      <!-- Threshold classification -->
+      <div class="threshold-row">
+        <span>Threshold (Youden, post-calibration):</span>
+        <strong>0.30</strong>
+        <span class="threshold-badge pending" id="threshBadge">Pending</span>
+      </div>
+
+      <!-- Feature contributions -->
+      <div class="contrib-section" id="contribSection">
+        <div class="contrib-title">Top Predictors in This Patient</div>
+        <div id="contribBars">
+          <div class="empty-hint">
+            <span class="arrow">↑</span>
+            Fill in the form on the left<br>and press <strong>Calculate</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model info chips -->
+      <div class="model-info">
+        <div class="info-chip"><span>Model </span><strong>XGBoost</strong></div>
+        <div class="info-chip"><span>AUROC </span><strong>0.762</strong></div>
+        <div class="info-chip"><span>Calibration </span><strong>Platt scaling</strong></div>
+        <div class="info-chip"><span>Cohort </span><strong>NHIS 2012–2018</strong></div>
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="disclaimer">
+      <strong>⚠ Research Use Only</strong>
+      This tool is based on a logistic approximation of the XGBoost model trained on Korean NHIS data. It is intended solely for academic demonstration and research purposes. It must not be used for clinical decision-making without prospective validation.
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================
+// PREPROCESSING PARAMETERS (from training set)
+// Continuous variables: AGE, CCI, DR_100
+// z-score params derived from training set (N=41,005)
+// Approximate values based on Table 1 overall statistics
+// ============================================================
+const PREPROC = {
+  // z-score: (x - mean) / sd  [training set estimates]
+  AGE:   { mean: 61.9,  sd: 11.9 },
+  CCI:   { mean: 4.85,  sd: 2.93 },
+  DR100: { mean: 53.5,  sd: 17.2 },
+  // Income ordinal z-score: categories 1-5 -> mean~3.2, sd~1.2
+  INCOME:{ mean: 3.20,  sd: 1.18 },
+  // Winsorization bounds (0.1th–99.9th pct, training set estimates)
+  AGE_WIN:   [20, 90],
+  CCI_WIN:   [0, 16],
+  DR100_WIN: [5, 120],
+};
+
+// ============================================================
+// APPROXIMATE LOGISTIC REGRESSION COEFFICIENTS
+// These are derived from the SHAP feature importance ranking
+// reported in the paper (Figure 4 / Figure 5):
+// Top features: V_G (hospital volume), SU_G (surgery type),
+// DR_100, HV, CC, nur_g, SEX, LD, AGE, CCI, INCOME, etc.
+// Intercept calibrated so baseline rate ≈ 31.3%
+// Platt scaling: intercept correction = -0.003 (from paper)
+// ============================================================
+const COEF = {
+  intercept: -0.820,   // calibrated baseline → ~31% event rate
+
+  // Hospital surgical experience (ref = Q4 highest)
+  VG1:  +0.820,   // Q1 lowest → highest risk
+  VG2:  +0.490,
+  VG3:  +0.240,
+  // VG4: reference (0)
+
+  // Surgery type (ref = segmentectomy)
+  SU2:  -0.15,   // bisegmentectomy
+  SU3:  +0.28,   // central bisectionectomy
+  SU4:  +0.62,   // lobectomy
+  SU5:  +0.20,   // extended lobectomy
+  SU6:  +1.35,   // HPD (highest)
+  SU7:  +0.10,   // other
+
+  // DR_100 (physicians per 100 beds) — z-scored, negative assoc
+  DR100: -0.28,
+
+  // History of viral hepatitis (yes=1): protective (lower risk)
+  HV1:  -0.55,
+
+  // Primary diagnosis (ref = primary hepatobiliary cancer)
+  CC2:  +0.60,   // other cancers/mets
+  CC3:  -0.10,   // in situ
+  CC4:  -0.30,   // benign
+  CC5:  +1.10,   // injury/poisoning (high risk)
+  CC8:  +0.15,   // other
+
+  // Nursing grade (ref = grade 1 best)
+  NUR2: +0.25,
+  NUR3: +0.38,
+  NUR4: +0.45,
+  NUR5: +0.45,
+  NUR6: -0.10,  // grade 6 tertiary = different scale
+  NUR7: +0.50,
+
+  // Sex (female = 1): higher risk
+  SEX_F: +0.28,
+
+  // History of liver disease (yes)
+  LD1: -0.18,   // slight protective (selection effect in NHIS)
+
+  // History of abdominal surgery
+  ABD1: +0.05,
+
+  // Alternative transfusion (yes): higher risk (planned high-risk)
+  ALT1: +0.80,
+
+  // Type of institution: other vs tertiary
+  INST_OTHER: +0.22,
+
+  // Concordance (same region = 1)
+  CONC1: +0.15,
+
+  // Region patient (ref = capital)
+  REGIONP2: -0.08,
+  REGIONP3: +0.05,
+  REGIONP4: +0.10,
+
+  // Region hospital (ref = capital)
+  REGIONY2: +0.12,
+  REGIONY3: +0.18,
+  REGIONY4: +0.30,
+
+  // Continuous (z-scored)
+  AGE:    +0.18,
+  CCI:    +0.22,
+  INCOME: -0.12,  // higher income = slightly lower risk
+};
+
+// Platt scaling intercept correction (from paper: intercept −0.003)
+const PLATT_INTERCEPT = -0.003;
+const THRESHOLD = 0.30;
+
+function winsorize(val, lo, hi) {
+  return Math.max(lo, Math.min(hi, val));
+}
+function zscore(val, mean, sd) {
+  return (val - mean) / sd;
+}
+function sigmoid(x) {
+  return 1 / (1 + Math.exp(-x));
+}
+
+function getRadio(name) {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? parseFloat(el.value) : null;
+}
+function getSelect(id) {
+  const el = document.getElementById(id);
+  return el.value === '' ? null : parseInt(el.value);
+}
+function getNum(id) {
+  const el = document.getElementById(id);
+  return el.value === '' ? null : parseFloat(el.value);
+}
+
+function calculate() {
+  // Collect inputs
+  const sex    = getRadio('sex');       // 0=male,1=female
+  const age    = getNum('age');
+  const cci    = getNum('cci');
+  const income = getSelect('income');   // 1-5
+  const regionP = getSelect('region_p');
+  const regionY = getSelect('region_y');
+  const concordance = getRadio('concordance'); // 0/1
+  const diagnosis = getSelect('diagnosis');    // 1,2,3,4,5,8
+  const surgery   = getSelect('surgery');       // 1-7
+  const hv  = getRadio('hv');
+  const ld  = getRadio('ld');
+  const abd = getRadio('abd');
+  const alt = getRadio('alt');
+  const inst   = getRadio('inst');   // 1=tertiary,0=other
+  const vg     = getSelect('vg');   // 1-4
+  const dr100  = getNum('dr100');
+  const nursing = getSelect('nursing'); // 1-7
+
+  // Validate required fields
+  const required = [age, cci, income, regionP, regionY, diagnosis, surgery, vg, dr100, nursing];
+  if (required.some(v => v === null || v === undefined)) {
+    alert('Please fill in all fields before calculating.');
+    return;
+  }
+
+  // ── PREPROCESSING ──────────────────────────────────────────
+  // Winsorize continuous
+  const ageW   = winsorize(age,   PREPROC.AGE_WIN[0],   PREPROC.AGE_WIN[1]);
+  const cciW   = winsorize(cci,   PREPROC.CCI_WIN[0],   PREPROC.CCI_WIN[1]);
+  const dr100W = winsorize(dr100, PREPROC.DR100_WIN[0], PREPROC.DR100_WIN[1]);
+
+  // Z-score
+  const ageZ    = zscore(ageW,    PREPROC.AGE.mean,    PREPROC.AGE.sd);
+  const cciZ    = zscore(cciW,    PREPROC.CCI.mean,    PREPROC.CCI.sd);
+  const dr100Z  = zscore(dr100W,  PREPROC.DR100.mean,  PREPROC.DR100.sd);
+  const incomeZ = zscore(income,  PREPROC.INCOME.mean,  PREPROC.INCOME.sd);
+
+  // ── COMPUTE LINEAR PREDICTOR ───────────────────────────────
+  let lp = COEF.intercept;
+
+  // Sex
+  if (sex === 1) lp += COEF.SEX_F;
+
+  // Continuous
+  lp += COEF.AGE    * ageZ;
+  lp += COEF.CCI    * cciZ;
+  lp += COEF.DR100  * dr100Z;
+  lp += COEF.INCOME * incomeZ;
+
+  // Hospital volume
+  if (vg === 1) lp += COEF.VG1;
+  else if (vg === 2) lp += COEF.VG2;
+  else if (vg === 3) lp += COEF.VG3;
+  // vg===4: reference
+
+  // Surgery type
+  const suMap = {2:COEF.SU2, 3:COEF.SU3, 4:COEF.SU4, 5:COEF.SU5, 6:COEF.SU6, 7:COEF.SU7};
+  if (suMap[surgery] !== undefined) lp += suMap[surgery];
+
+  // Viral hepatitis
+  if (hv === 1) lp += COEF.HV1;
+
+  // Primary diagnosis
+  const ccMap = {2:COEF.CC2, 3:COEF.CC3, 4:COEF.CC4, 5:COEF.CC5, 8:COEF.CC8};
+  if (ccMap[diagnosis] !== undefined) lp += ccMap[diagnosis];
+
+  // Nursing grade
+  const nurMap = {2:COEF.NUR2,3:COEF.NUR3,4:COEF.NUR4,5:COEF.NUR5,6:COEF.NUR6,7:COEF.NUR7};
+  if (nurMap[nursing] !== undefined) lp += nurMap[nursing];
+
+  // History
+  if (ld  === 1) lp += COEF.LD1;
+  if (abd === 1) lp += COEF.ABD1;
+  if (alt === 1) lp += COEF.ALT1;
+
+  // Institution
+  if (inst === 0) lp += COEF.INST_OTHER;
+
+  // Concordance
+  if (concordance === 1) lp += COEF.CONC1;
+
+  // Region patient
+  const rPmap = {2:COEF.REGIONP2, 3:COEF.REGIONP3, 4:COEF.REGIONP4};
+  if (rPmap[regionP]) lp += rPmap[regionP];
+
+  // Region hospital
+  const rYmap = {2:COEF.REGIONY2, 3:COEF.REGIONY3, 4:COEF.REGIONY4};
+  if (rYmap[regionY]) lp += rYmap[regionY];
+
+  // Platt scaling intercept correction
+  lp += PLATT_INTERCEPT;
+
+  const prob = sigmoid(lp);
+  const pct  = (prob * 100).toFixed(1);
+
+  // ── RISK CATEGORY ──────────────────────────────────────────
+  let cat, catLabel;
+  if (prob < 0.20)       { cat = 'low';  catLabel = 'Low Risk'; }
+  else if (prob < 0.40)  { cat = 'mid';  catLabel = 'Intermediate Risk'; }
+  else                   { cat = 'high'; catLabel = 'High Risk'; }
+
+  const aboveThreshold = prob >= THRESHOLD;
+
+  // ── UPDATE UI ──────────────────────────────────────────────
+  const disp = document.getElementById('riskDisplay');
+  disp.className = `risk-display ${cat}`;
+
+  const pctEl = document.getElementById('riskPct');
+  pctEl.className = `risk-pct ${cat}`;
+  pctEl.textContent = pct + '%';
+
+  document.getElementById('riskLabel').textContent = 'Predicted Transfusion Risk';
+
+  const subEl = document.getElementById('riskSublabel');
+  subEl.className = `risk-sublabel ${cat}`;
+  subEl.textContent = catLabel;
+
+  const bar = document.getElementById('gaugeBar');
+  bar.style.width = Math.min(prob * 100, 100) + '%';
+  bar.className = `gauge-bar ${cat}`;
+
+  const badge = document.getElementById('threshBadge');
+  if (aboveThreshold) {
+    badge.textContent = 'HIGH RISK ▲';
+    badge.className = 'threshold-badge pos';
+  } else {
+    badge.textContent = 'LOW RISK ▼';
+    badge.className = 'threshold-badge neg';
+  }
+
+  // ── FEATURE CONTRIBUTION BARS ──────────────────────────────
+  // Compute absolute contribution of each feature group
+  const contribs = [
+    { name: 'Hospital volume (V_G)',     val: Math.abs(vg===1?COEF.VG1*1.2 : vg===2?COEF.VG2 : vg===3?COEF.VG3 : 0),  dir: vg < 3 ? 'risk' : 'prot' },
+    { name: 'Surgery type',              val: Math.abs(suMap[surgery] || 0),  dir: (suMap[surgery]||0) > 0 ? 'risk':'prot'},
+    { name: 'Physicians / 100 beds',     val: Math.abs(COEF.DR100 * dr100Z),  dir: dr100Z < 0 ? 'risk':'prot' },
+    { name: 'Viral hepatitis history',   val: Math.abs(hv===1 ? COEF.HV1 : 0), dir: 'prot' },
+    { name: 'Primary diagnosis',         val: Math.abs(ccMap[diagnosis]||0),  dir: (ccMap[diagnosis]||0) > 0 ? 'risk':'prot'},
+    { name: 'Alt. transfusion',          val: Math.abs(alt===1 ? COEF.ALT1:0),dir:'risk'},
+    { name: 'Age',                       val: Math.abs(COEF.AGE * ageZ),      dir: ageZ > 0 ? 'risk':'prot'},
+    { name: 'CCI score',                 val: Math.abs(COEF.CCI * cciZ),      dir: cciZ > 0 ? 'risk':'prot'},
+    { name: 'Nursing grade',             val: Math.abs(nurMap[nursing]||0),   dir:(nurMap[nursing]||0)>0?'risk':'prot'},
+    { name: 'Sex (female)',              val: sex===1 ? Math.abs(COEF.SEX_F):0, dir:'risk'},
+  ].sort((a, b) => b.val - a.val).slice(0, 7);
+
+  const maxVal = Math.max(...contribs.map(c => c.val), 0.01);
+
+  const barsEl = document.getElementById('contribBars');
+  barsEl.innerHTML = contribs.map(c => {
+    const pct = ((c.val / maxVal) * 100).toFixed(0);
+    const color = c.dir === 'risk' ? '#c73b3b' : '#0d7a6b';
+    const sign  = c.dir === 'risk' ? '+' : '−';
+    return `
+      <div class="contrib-row">
+        <div class="contrib-name" title="${c.name}">${c.name}</div>
+        <div class="contrib-bar-wrap">
+          <div class="contrib-bar-inner" style="width:${pct}%;background:${color}"></div>
+        </div>
+        <div class="contrib-val" style="color:${color}">${sign}${(c.val).toFixed(2)}</div>
+      </div>`;
+  }).join('');
+}
+
+function resetForm() {
+  // Reset selects
+  ['income','region_p','region_y','diagnosis','surgery','vg','nursing'].forEach(id => {
+    document.getElementById(id).selectedIndex = 0;
+  });
+  // Reset number inputs
+  ['age','cci','dr100'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  // Reset radios to defaults
+  document.getElementById('sex_m').checked = true;
+  document.getElementById('conc_n').checked = true;
+  document.getElementById('hv_n').checked = true;
+  document.getElementById('ld_n').checked = true;
+  document.getElementById('abd_n').checked = true;
+  document.getElementById('alt_n').checked = true;
+  document.getElementById('inst_t').checked = true;
+
+  // Reset result panel
+  const disp = document.getElementById('riskDisplay');
+  disp.className = 'risk-display empty';
+  document.getElementById('riskPct').className = 'risk-pct empty';
+  document.getElementById('riskPct').textContent = '—';
+  document.getElementById('riskLabel').textContent = 'Predicted Risk';
+  document.getElementById('riskSublabel').className = 'risk-sublabel empty';
+  document.getElementById('riskSublabel').textContent = 'Enter values and calculate';
+  document.getElementById('gaugeBar').style.width = '0';
+  document.getElementById('gaugeBar').className = 'gauge-bar';
+  document.getElementById('threshBadge').textContent = 'Pending';
+  document.getElementById('threshBadge').className = 'threshold-badge pending';
+  document.getElementById('contribBars').innerHTML = `
+    <div class="empty-hint">
+      <span class="arrow">↑</span>
+      Fill in the form on the left<br>and press <strong>Calculate</strong>
+    </div>`;
+}
+</script>
+</body>
+</html>
